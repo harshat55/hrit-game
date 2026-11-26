@@ -2,43 +2,344 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#07080d" />
   <title>HRIT BCA SECTION B – FIGHTING ARENA</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Rajdhani:wght@600;700&family=Inter:wght@500;700;800&display=swap" rel="stylesheet">
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    * {
+      box-sizing: border-box; margin: 0; padding: 0;
+      user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+    }
     html, body {
-      width: 100%; height: 100%; overflow: hidden;
-      background: #05070c; color: #f8fafc;
+      width: 100%; height: 100dvh; overflow: hidden;
+      touch-action: none; overscroll-behavior: none;
+      background: #07080d; color: #f8fafc;
       font-family: 'Rajdhani', 'Inter', sans-serif;
     }
     #stage-wrap {
       position: fixed; inset: 0;
-      display: flex; align-items: center; justify-content: center;
+      width: 100%; height: 100dvh;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
       background: radial-gradient(circle at 50% 40%, #0f172a 0%, #03050a 100%);
+      overflow: hidden;
+    }
+    #canvas-container {
+      position: relative;
+      width: 100%; height: 100%;
+      display: flex; align-items: center; justify-content: center;
+      flex: 1 1 auto;
+      min-height: 0;
     }
     #game-canvas {
       display: block;
       width: 100%; height: 100%;
       image-rendering: auto;
+      touch-action: none;
     }
-    /* Keyboard-only Password Modal */
-    #pw-overlay {
+
+    /* Top Utility Bar (Pause, Mute, Touch Controller Toggle, Fullscreen/Rotate) */
+    #top-util-bar {
+      position: fixed;
+      top: calc(env(safe-area-inset-top, 0px) + 6px);
+      right: calc(env(safe-area-inset-right, 0px) + 10px);
+      z-index: 35;
+      display: flex; align-items: center; gap: 6px;
+      pointer-events: auto;
+    }
+    body.in-match #top-util-bar {
+      top: auto; right: auto;
+      left: 50%; transform: translateX(-50%);
+      top: calc(env(safe-area-inset-top, 0px) + 88px);
+    }
+    .util-btn {
+      min-width: 36px; height: 34px; padding: 0 10px;
+      border-radius: 9px;
+      border: 1.5px solid rgba(148, 163, 184, 0.4);
+      background: rgba(7, 11, 22, 0.78);
+      backdrop-filter: blur(6px);
+      color: #e2e8f0;
+      font-family: 'Orbitron', sans-serif; font-size: 0.72rem; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+      cursor: pointer; touch-action: manipulation;
+      box-shadow: 0 3px 12px rgba(0,0,0,0.45);
+      transition: transform 0.08s, border-color 0.15s, background 0.15s;
+    }
+    .util-btn:active, .util-btn.active {
+      transform: scale(0.93);
+      border-color: #facc15;
+      background: rgba(250, 204, 21, 0.22);
+      color: #fef08a;
+    }
+    #btn-pause { display: none; }
+    body.in-match #btn-pause { display: inline-flex; }
+
+    /* Touch-friendly Select Screen Action Bar */
+    #select-touch-bar {
+      position: fixed;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+      left: 50%; transform: translateX(-50%);
+      z-index: 30;
+      display: none; align-items: center; gap: 12px;
+      width: min(560px, 94vw);
+      justify-content: center;
+    }
+    body.in-select.touch-ui #select-touch-bar { display: flex; }
+    .sel-act-btn {
+      padding: 12px 22px; min-height: 46px;
+      border-radius: 10px;
+      font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 0.85rem;
+      letter-spacing: 0.06em; cursor: pointer;
+      border: 2px solid #facc15;
+      background: linear-gradient(180deg, rgba(250,204,21,0.3) 0%, rgba(180,83,9,0.55) 100%);
+      color: #fef08a;
+      box-shadow: 0 4px 18px rgba(0,0,0,0.6);
+      touch-action: manipulation;
+    }
+    .sel-act-btn.secondary {
+      border-color: rgba(148,163,184,0.55);
+      background: rgba(15, 23, 42, 0.88);
+      color: #e2e8f0;
+    }
+    .sel-act-btn:active { transform: scale(0.95); }
+
+    /* Mobile Multi-Touch Arcade Fighting Controller */
+    #mobile-controls {
+      position: fixed; inset: 0;
+      z-index: 25;
+      pointer-events: none;
+      display: none;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding:
+        0
+        calc(env(safe-area-inset-right, 0px) + 14px)
+        calc(env(safe-area-inset-bottom, 0px) + 12px)
+        calc(env(safe-area-inset-left, 0px) + 14px);
+    }
+    body.in-match.touch-ui #mobile-controls { display: flex; }
+
+    #rotate-pill {
+      display: none;
+      align-self: center;
+      margin-bottom: 10px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(56, 189, 248, 0.55);
+      background: rgba(14, 23, 42, 0.88);
+      color: #7dd3fc;
+      font-family: 'Orbitron', sans-serif; font-size: 0.7rem; font-weight: 700;
+      letter-spacing: 0.05em;
+      pointer-events: auto; cursor: pointer;
+      touch-action: manipulation;
+    }
+    #rotate-pill:active { transform: scale(0.95); background: rgba(56,189,248,0.22); }
+
+    .ctrl-deck {
+      width: 100%;
+      display: flex; align-items: flex-end; justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    /* Left Thumb D-Pad Cluster */
+    .dpad-cluster {
+      pointer-events: auto;
+      display: grid;
+      grid-template-columns: repeat(3, 62px);
+      grid-template-rows: repeat(3, 58px);
+      gap: 6px;
+      align-items: center; justify-items: center;
+      touch-action: none;
+    }
+    .ctrl-btn {
+      width: 100%; height: 100%;
+      min-width: 58px; min-height: 58px;
+      border-radius: 16px;
+      border: 2px solid rgba(148, 163, 184, 0.45);
+      background: radial-gradient(circle at 35% 30%, rgba(30, 41, 59, 0.78), rgba(7, 11, 22, 0.82));
+      color: #f8fafc;
+      font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 1.15rem;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      box-shadow: 0 5px 14px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.18);
+      pointer-events: auto; touch-action: none;
+      transition: transform 0.06s, box-shadow 0.06s, border-color 0.06s;
+    }
+    .ctrl-btn .sub {
+      font-family: 'Rajdhani', sans-serif; font-size: 0.62rem; font-weight: 700;
+      letter-spacing: 0.06em; opacity: 0.85; margin-top: -2px;
+    }
+    .ctrl-btn.pressed {
+      transform: scale(0.91);
+      border-color: #fde047;
+      background: radial-gradient(circle at 50% 50%, rgba(250, 204, 21, 0.42), rgba(15, 23, 42, 0.9));
+      box-shadow: 0 0 20px rgba(250, 204, 21, 0.55);
+      color: #fef08a;
+    }
+    .dpad-up    { grid-column: 2; grid-row: 1; }
+    .dpad-left  { grid-column: 1; grid-row: 2; }
+    .dpad-right { grid-column: 3; grid-row: 2; }
+    .dpad-down  { grid-column: 2; grid-row: 3; }
+
+    /* Right Arcade Action Cluster */
+    .action-wrap {
+      pointer-events: auto;
+      display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+      touch-action: none;
+    }
+    .ult-btn {
+      width: 144px; height: 42px; min-height: 42px;
+      border-radius: 999px;
+      border: 2px solid rgba(148, 163, 184, 0.35);
+      background: rgba(15, 23, 42, 0.65);
+      color: rgba(148, 163, 184, 0.7);
+      font-family: 'Orbitron', sans-serif; font-size: 0.75rem; font-weight: 900;
+      letter-spacing: 0.08em;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      opacity: 0.48;
+      pointer-events: auto; touch-action: none;
+      transition: all 0.15s;
+    }
+    .ult-btn.ready {
+      opacity: 1;
+      border-color: #fef08a;
+      background: linear-gradient(90deg, #b45309 0%, #facc15 50%, #ea580c 100%);
+      color: #090d16;
+      box-shadow: 0 0 24px rgba(250, 204, 21, 0.75);
+      animation: ultPulse 0.9s infinite alternate;
+    }
+    @keyframes ultPulse {
+      from { transform: scale(1); box-shadow: 0 0 14px rgba(250, 204, 21, 0.6); }
+      to   { transform: scale(1.05); box-shadow: 0 0 28px rgba(254, 240, 138, 0.95); }
+    }
+    .action-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 68px);
+      grid-template-rows: repeat(2, 64px);
+      gap: 10px;
+      touch-action: none;
+    }
+    .act-btn {
+      border-radius: 50%;
+      font-size: 0.78rem;
+      letter-spacing: 0.04em;
+    }
+    .act-punch   { border-color: rgba(248, 113, 113, 0.8); background: radial-gradient(circle at 35% 30%, rgba(185, 28, 28, 0.78), rgba(69, 10, 10, 0.86)); }
+    .act-kick    { border-color: rgba(251, 146, 60, 0.8); background: radial-gradient(circle at 35% 30%, rgba(194, 65, 12, 0.78), rgba(67, 20, 7, 0.86)); }
+    .act-special { border-color: rgba(192, 132, 252, 0.85); background: radial-gradient(circle at 35% 30%, rgba(126, 34, 206, 0.8), rgba(46, 16, 101, 0.88)); }
+    .act-block   { border-color: rgba(56, 189, 248, 0.85); background: radial-gradient(circle at 35% 30%, rgba(3, 105, 161, 0.78), rgba(8, 47, 73, 0.86)); }
+
+    .act-punch.pressed   { box-shadow: 0 0 22px rgba(239, 68, 68, 0.85); background: rgba(239, 68, 68, 0.85); }
+    .act-kick.pressed    { box-shadow: 0 0 22px rgba(249, 115, 22, 0.85); background: rgba(249, 115, 22, 0.85); }
+    .act-special.pressed { box-shadow: 0 0 22px rgba(168, 85, 247, 0.9); background: rgba(168, 85, 247, 0.9); }
+    .act-block.pressed   { box-shadow: 0 0 22px rgba(56, 189, 248, 0.9); background: rgba(14, 165, 233, 0.88); }
+
+    /* Portrait Mode: Clean 16:9 Arena on Top + Ergonomic Dark-Metallic Arcade Deck Below */
+    @media (orientation: portrait) and (max-width: 900px) {
+      body.in-match.touch-ui #stage-wrap {
+        justify-content: flex-start;
+        background: #060912;
+      }
+      body.in-match.touch-ui #canvas-container {
+        width: 100%;
+        height: auto;
+        flex: 0 0 auto;
+        aspect-ratio: 16 / 9;
+        margin-top: env(safe-area-inset-top, 0px);
+        background: #03050a;
+        border-bottom: 2px solid rgba(56, 189, 248, 0.35);
+      }
+      body.in-match.touch-ui #mobile-controls {
+        position: relative;
+        inset: auto;
+        flex: 1 1 auto;
+        width: 100%;
+        justify-content: space-between;
+        padding:
+          12px
+          calc(env(safe-area-inset-right, 0px) + 14px)
+          calc(env(safe-area-inset-bottom, 0px) + 18px)
+          calc(env(safe-area-inset-left, 0px) + 14px);
+        background: linear-gradient(180deg, #0b1120 0%, #050812 100%);
+      }
+      body.in-match.touch-ui #rotate-pill { display: inline-flex; }
+      body.in-match.touch-ui #top-util-bar {
+        top: calc(env(safe-area-inset-top, 0px) + 4px);
+        left: auto; right: 6px; transform: none;
+      }
+      .dpad-cluster {
+        grid-template-columns: repeat(3, 56px);
+        grid-template-rows: repeat(3, 54px);
+        gap: 5px;
+      }
+      .ctrl-btn { min-width: 54px; min-height: 54px; }
+      .action-grid {
+        grid-template-columns: repeat(2, 64px);
+        grid-template-rows: repeat(2, 62px);
+        gap: 8px;
+      }
+    }
+
+    /* Compact Landscape Phone Sizing */
+    @media (orientation: landscape) and (max-height: 460px) {
+      .dpad-cluster {
+        grid-template-columns: repeat(3, 52px);
+        grid-template-rows: repeat(3, 46px);
+        gap: 4px;
+      }
+      .ctrl-btn { min-width: 48px; min-height: 46px; font-size: 1rem; border-radius: 12px; }
+      .action-grid {
+        grid-template-columns: repeat(2, 58px);
+        grid-template-rows: repeat(2, 54px);
+        gap: 7px;
+      }
+      .ult-btn { width: 124px; height: 34px; min-height: 34px; font-size: 0.68rem; }
+      body.in-match #top-util-bar { top: calc(env(safe-area-inset-top, 0px) + 54px); }
+    }
+
+    /* Keyboard + Touch Password Modal */
+    #pw-overlay, #controls-overlay {
       position: fixed; inset: 0; z-index: 50;
-      background: rgba(3, 5, 12, 0.86);
+      background: rgba(3, 5, 12, 0.88);
       backdrop-filter: blur(8px);
       display: none; align-items: center; justify-content: center;
+      padding: 12px;
     }
-    #pw-overlay.open { display: flex; }
-    #pw-box {
-      width: min(480px, 92vw);
+    #pw-overlay.open, #controls-overlay.open { display: flex; }
+    #pw-box, #controls-box {
+      width: min(460px, 94vw);
+      max-height: 94dvh; overflow-y: auto;
       background: linear-gradient(160deg, #1b1408 0%, #090d18 55%, #160a0e 100%);
       border: 2px solid #facc15;
       border-radius: 14px;
-      padding: 28px 30px;
+      padding: 20px 22px;
       text-align: center;
       box-shadow: 0 0 50px rgba(250, 204, 21, 0.38), inset 0 0 24px rgba(250, 204, 21, 0.12);
+    }
+    #controls-box {
+      width: min(560px, 94vw);
+      border-color: #38bdf8;
+      background: linear-gradient(160deg, #0b1326 0%, #070b14 100%);
+      box-shadow: 0 0 40px rgba(56, 189, 248, 0.28);
+      text-align: left;
+    }
+    .ctrl-sheet-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px; margin: 14px 0 18px;
+    }
+    .ctrl-sheet-card {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(148,163,184,0.25);
+      border-radius: 10px; padding: 12px;
+      font-size: 0.88rem; line-height: 1.55; color: #cbd5e1;
+    }
+    .ctrl-sheet-card h4 {
+      font-family: 'Orbitron', sans-serif; font-size: 0.8rem;
+      color: #fde047; margin-bottom: 6px;
     }
     #pw-box.shake { animation: pwShake 0.4s ease; }
     @keyframes pwShake {
@@ -50,45 +351,152 @@
     }
     .pw-kicker {
       font-family: 'Orbitron', sans-serif;
-      font-size: 0.78rem; letter-spacing: 0.2em; color: #facc15;
+      font-size: 0.75rem; letter-spacing: 0.2em; color: #facc15;
     }
     .pw-title {
       font-family: 'Orbitron', sans-serif;
-      font-size: 1.55rem; font-weight: 900; color: #fef08a;
-      margin: 6px 0 10px;
+      font-size: 1.38rem; font-weight: 900; color: #fef08a;
+      margin: 4px 0 8px;
       text-shadow: 0 0 18px rgba(250, 204, 21, 0.5);
     }
-    .pw-desc { font-size: 0.96rem; color: #cbd5e1; margin-bottom: 16px; line-height: 1.4; }
+    .pw-desc { font-size: 0.9rem; color: #cbd5e1; margin-bottom: 12px; line-height: 1.35; }
     #pw-input {
-      width: 100%; padding: 14px 16px;
+      width: 100%; padding: 10px 14px;
       background: rgba(4, 7, 15, 0.92);
       border: 2px solid rgba(250, 204, 21, 0.65);
       border-radius: 10px;
       color: #fef08a;
       font-family: 'Orbitron', sans-serif;
-      font-size: 1.35rem; letter-spacing: 0.3em; text-align: center;
+      font-size: 1.25rem; letter-spacing: 0.3em; text-align: center;
       outline: none;
     }
     #pw-input:focus { border-color: #fef08a; box-shadow: 0 0 20px rgba(250, 204, 21, 0.45); }
     #pw-error {
-      min-height: 24px; margin-top: 12px;
+      min-height: 22px; margin-top: 8px;
       font-family: 'Rajdhani', sans-serif; font-weight: 700;
-      font-size: 1.02rem; color: #f87171; letter-spacing: 0.04em;
+      font-size: 0.96rem; color: #f87171; letter-spacing: 0.04em;
+    }
+    /* Built-in Touch Numeric Keypad for Android (no virtual keyboard obstruction) */
+    .pw-keypad {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      gap: 7px; margin-top: 10px;
+    }
+    .pw-key {
+      height: 44px; border-radius: 9px;
+      border: 1.5px solid rgba(250, 204, 21, 0.38);
+      background: rgba(15, 23, 42, 0.88);
+      color: #f8fafc;
+      font-family: 'Orbitron', sans-serif; font-size: 1rem; font-weight: 700;
+      cursor: pointer; touch-action: manipulation;
+    }
+    .pw-key:active { background: rgba(250, 204, 21, 0.3); border-color: #fef08a; transform: scale(0.95); }
+    .pw-key.fn { font-size: 0.78rem; color: #fca5a5; border-color: rgba(248,113,113,0.45); }
+    .pw-actions {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px;
+    }
+    .pw-act-btn {
+      height: 44px; border-radius: 9px;
+      font-family: 'Orbitron', sans-serif; font-size: 0.85rem; font-weight: 900;
+      cursor: pointer; touch-action: manipulation;
+    }
+    .pw-act-btn.unlock {
+      border: 2px solid #facc15;
+      background: linear-gradient(180deg, #eab308 0%, #b45309 100%);
+      color: #090d16;
+    }
+    .pw-act-btn.cancel {
+      border: 1.5px solid rgba(148,163,184,0.5);
+      background: rgba(15, 23, 42, 0.9);
+      color: #cbd5e1;
     }
     .pw-hints {
-      margin-top: 14px; font-size: 0.84rem; color: #94a3b8;
-      display: flex; justify-content: center; gap: 18px;
+      margin-top: 10px; font-size: 0.78rem; color: #94a3b8;
+      display: flex; justify-content: center; gap: 16px;
     }
     .kbd {
       display: inline-block; padding: 2px 7px; border-radius: 5px;
       background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.28);
-      color: #fff; font-family: 'Orbitron', sans-serif; font-size: 0.72rem;
+      color: #fff; font-family: 'Orbitron', sans-serif; font-size: 0.7rem;
     }
   </style>
 </head>
 <body>
   <div id="stage-wrap">
-    <canvas id="game-canvas"></canvas>
+    <div id="canvas-container">
+      <canvas id="game-canvas"></canvas>
+    </div>
+
+    <!-- Top Utility HUD Controls (Pause, Mute, Touch Pad Toggle, Fullscreen/Landscape) -->
+    <div id="top-util-bar">
+      <button id="btn-pause" class="util-btn" type="button" title="Pause Match">⏸ PAUSE</button>
+      <button id="btn-mute" class="util-btn" type="button" title="Toggle Sound">🔊</button>
+      <button id="btn-pad-toggle" class="util-btn" type="button" title="Toggle On-Screen Touch Controls">🎮</button>
+      <button id="btn-fs" class="util-btn" type="button" title="Fullscreen & Landscape">⛶ ↻</button>
+    </div>
+
+    <!-- Touch-Friendly Character Select Action Bar -->
+    <div id="select-touch-bar">
+      <button id="sel-back-btn" class="sel-act-btn secondary" type="button">◄ BACK</button>
+      <button id="sel-confirm-btn" class="sel-act-btn" type="button">LOCK IN FIGHTER ▶</button>
+    </div>
+
+    <!-- Professional Multi-Touch On-Screen Fighting Controller -->
+    <div id="mobile-controls" aria-label="Fighting Game Touch Controls">
+      <button id="rotate-pill" type="button">Rotate for Wide Arena ↻</button>
+      <div class="ctrl-deck">
+        <!-- LEFT SIDE: Movement D-Pad Cluster -->
+        <div class="dpad-cluster" id="dpad-zone">
+          <button class="ctrl-btn dpad-up" data-action="up" data-zone="dpad" type="button">▲<span class="sub">JUMP</span></button>
+          <button class="ctrl-btn dpad-left" data-action="left" data-zone="dpad" type="button">◄<span class="sub">LEFT</span></button>
+          <button class="ctrl-btn dpad-right" data-action="right" data-zone="dpad" type="button">►<span class="sub">RIGHT</span></button>
+          <button class="ctrl-btn dpad-down" data-action="down" data-zone="dpad" type="button">▼<span class="sub">CROUCH</span></button>
+        </div>
+
+        <!-- RIGHT SIDE: Arcade Action Cluster + Dynamic Ultimate -->
+        <div class="action-wrap" id="action-zone">
+          <button id="btn-ult" class="ult-btn" data-action="ultimate" data-zone="action" type="button">⚡ ULTIMATE</button>
+          <div class="action-grid">
+            <button class="ctrl-btn act-btn act-punch" data-action="punch" data-zone="action" type="button">PUNCH</button>
+            <button class="ctrl-btn act-btn act-kick" data-action="kick" data-zone="action" type="button">KICK</button>
+            <button class="ctrl-btn act-btn act-special" data-action="special" data-zone="action" type="button">SPECIAL</button>
+            <button class="ctrl-btn act-btn act-block" data-action="block" data-zone="action" type="button">BLOCK</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Controls Help Overlay (Desktop & Mobile) -->
+  <div id="controls-overlay">
+    <div id="controls-box">
+      <div class="pw-kicker" style="color:#38bdf8;">FIGHTING GUIDE</div>
+      <div class="pw-title" style="color:#f8fafc;font-size:1.35rem;">CONTROLS &amp; COMBOS</div>
+      <div class="ctrl-sheet-grid">
+        <div class="ctrl-sheet-card">
+          <h4>PLAYER 1 (KEYBOARD)</h4>
+          <b>A / D</b>: Move (Double-tap Dash)<br>
+          <b>W / S</b>: Jump / Crouch<br>
+          <b>J</b>: Punch (Fwd+J Heavy, S+J Upper)<br>
+          <b>K</b>: Kick (Fwd+K Heavy, S+K Sweep)<br>
+          <b>L</b>: Special • <b>U</b>: Block • <b>I</b>: Ultimate
+        </div>
+        <div class="ctrl-sheet-card">
+          <h4>PLAYER 2 (LOCAL 2P)</h4>
+          <b>◀ / ▶</b>: Move (Double-tap Dash)<br>
+          <b>▲ / ▼</b>: Jump / Crouch<br>
+          <b>Numpad 1</b>: Punch • <b>Numpad 2</b>: Kick<br>
+          <b>Numpad 3</b>: Special • <b>Numpad 4</b>: Block<br>
+          <b>Numpad 5</b>: Ultimate
+        </div>
+        <div class="ctrl-sheet-card" style="grid-column: 1 / -1;">
+          <h4>MOBILE TOUCH &amp; COMBOS</h4>
+          Hold <b>◄/►/▼</b> while tapping <b>PUNCH / KICK</b> for Heavy Strikes, Uppercuts &amp; Sweeps.<br>
+          <b>Combos:</b> Punch → Punch → Kick &nbsp;|&nbsp; Kick → Heavy Kick &nbsp;|&nbsp; Punch → Punch → Special.<br>
+          Tap <b>⚡ ULTIMATE</b> when your Special Meter hits 100%!
+        </div>
+      </div>
+      <button id="controls-close-btn" class="pw-act-btn unlock" style="width:100%;" type="button">CLOSE [ESC / ENTER]</button>
+    </div>
   </div>
 
   <!-- Password Protection Modal for Harshat (Player 1 selection only) -->
@@ -100,8 +508,26 @@
         Harshat is the most powerful fighter in HRIT BCA Section B.<br>
         Enter the royal access password to select him as YOUR FIGHTER.
       </div>
-      <input id="pw-input" type="password" autocomplete="off" placeholder="••••••••••" />
+      <input id="pw-input" type="password" inputmode="none" autocomplete="off" placeholder="••••••••••" />
       <div id="pw-error"></div>
+      <div class="pw-keypad" id="pw-keypad">
+        <button class="pw-key" data-digit="1" type="button">1</button>
+        <button class="pw-key" data-digit="2" type="button">2</button>
+        <button class="pw-key" data-digit="3" type="button">3</button>
+        <button class="pw-key" data-digit="4" type="button">4</button>
+        <button class="pw-key" data-digit="5" type="button">5</button>
+        <button class="pw-key" data-digit="6" type="button">6</button>
+        <button class="pw-key" data-digit="7" type="button">7</button>
+        <button class="pw-key" data-digit="8" type="button">8</button>
+        <button class="pw-key" data-digit="9" type="button">9</button>
+        <button class="pw-key fn" data-fn="clear" type="button">CLR</button>
+        <button class="pw-key" data-digit="0" type="button">0</button>
+        <button class="pw-key fn" data-fn="back" type="button">⌫</button>
+      </div>
+      <div class="pw-actions">
+        <button id="pw-cancel-btn" class="pw-act-btn cancel" type="button">CANCEL</button>
+        <button id="pw-unlock-btn" class="pw-act-btn unlock" type="button">UNLOCK</button>
+      </div>
       <div class="pw-hints">
         <span><span class="kbd">ENTER</span> Confirm</span>
         <span><span class="kbd">ESC</span> Cancel</span>
@@ -259,6 +685,7 @@
         this.bgmEnabled = !this.bgmEnabled;
         if (this.bgmEnabled) this.startBGM(this.mode || 'menu');
         else this.stopBGM();
+        updateMuteButtonUI();
       }
     }
     const audio = new ArcadeAudio();
@@ -1004,10 +1431,12 @@
     }
 
     // ---------------- 7. GAME & MATCH STATE ----------------
+    const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || window.matchMedia('(pointer: coarse)').matches;
+
     const state = {
       screen: 'menu', // 'menu' | 'select' | 'match'
       mode: 'ai', // 'ai' | 'pvp'
-      aiDiff: 1, // 0=Normal, 1=Hard, 2=Tekken Master
+      aiDiff: 1, // 0=Easy, 1=Medium, 2=Hard
       menuCursor: 0,
       selectStep: 0, // 0 = Choose YOUR FIGHTER (P1), 1 = Choose YOUR OPPONENT (P2/AI)
       p1Cursor: 1,
@@ -1016,6 +1445,8 @@
       p2Id: 0,
       harshatUnlocked: false,
       pwOpen: false,
+      controlsOpen: false,
+      touchControlsEnabled: isTouchDevice,
 
       // Match state
       paused: false,
@@ -1094,6 +1525,7 @@
       state.round = 1;
       state.p1Wins = 0;
       state.p2Wins = 0;
+      syncScreenBodyClasses();
       audio.startBGM('fight');
       startRound();
     }
@@ -1367,25 +1799,31 @@
         } else if (r < 0.84) {
           tryStartMove(ai, 'heavyPunch');
         } else {
-          tryStartMove(ai, 'lowSweep');
+          tryStartMove(ai, Math.random() < 0.5 ? 'lowSweep' : 'heavyKick');
         }
-        ai.aiCooldown = Math.max(10, 32 - state.aiDiff * 9 + Math.floor(Math.random() * 14));
+        ai.aiCooldown = Math.max(12, 34 - state.aiDiff * 9 + Math.floor(Math.random() * 14));
       }
     }
 
-    // ---------------- 10. KEYBOARD INPUT & CONTROLS ----------------
+    // ---------------- 10. KEYBOARD & MULTI-TOUCH INPUT ----------------
     const keys = {};
+    const touchKeys = {};
+
+    function isKeyActive(code) {
+      return Boolean(keys[code] || touchKeys[code]);
+    }
+
     function isDownHeld(slot) {
-      return slot === 0 ? Boolean(keys['KeyS']) : Boolean(keys['ArrowDown']);
+      return slot === 0 ? isKeyActive('KeyS') : isKeyActive('ArrowDown');
     }
 
     function handlePlayerInput(f) {
       const p1 = f.slot === 0;
-      const left  = p1 ? keys['KeyA'] : keys['ArrowLeft'];
-      const right = p1 ? keys['KeyD'] : keys['ArrowRight'];
-      const up    = p1 ? keys['KeyW'] : keys['ArrowUp'];
-      const down  = p1 ? keys['KeyS'] : keys['ArrowDown'];
-      const block = p1 ? keys['KeyU'] : (keys['Numpad4'] || keys['Digit4']);
+      const left  = p1 ? isKeyActive('KeyA') : isKeyActive('ArrowLeft');
+      const right = p1 ? isKeyActive('KeyD') : isKeyActive('ArrowRight');
+      const up    = p1 ? isKeyActive('KeyW') : isKeyActive('ArrowUp');
+      const down  = p1 ? isKeyActive('KeyS') : isKeyActive('ArrowDown');
+      const block = p1 ? isKeyActive('KeyU') : (isKeyActive('Numpad4') || isKeyActive('Digit4'));
 
       if (f.state === 'hit' || f.state === 'knockdown' || f.state === 'wakeup' || f.state === 'ko' || f.state === 'victory') return;
       if (f.state === 'attack') return;
@@ -1435,59 +1873,69 @@
 
       const p1 = slot === 0;
       const fwdHeld = p1
-        ? (f.facing === 1 ? keys['KeyD'] : keys['KeyA'])
-        : (f.facing === 1 ? keys['ArrowRight'] : keys['ArrowLeft']);
+        ? (f.facing === 1 ? isKeyActive('KeyD') : isKeyActive('KeyA'))
+        : (f.facing === 1 ? isKeyActive('ArrowRight') : isKeyActive('ArrowLeft'));
       const downHeld = isDownHeld(slot);
 
       const isPunch   = p1 ? code === 'KeyJ' : code === 'Numpad1';
       const isKick    = p1 ? code === 'KeyK' : code === 'Numpad2';
       const isSpecial = p1 ? code === 'KeyL' : code === 'Numpad3';
-      const isUlt     = p1 ? (code === 'KeyI' || (keys['KeyJ'] && keys['KeyL'])) : (code === 'Numpad5' || (keys['Numpad1'] && keys['Numpad3']));
+      const isUlt     = p1 ? (code === 'KeyI' || (isKeyActive('KeyJ') && isKeyActive('KeyL'))) : (code === 'Numpad5' || (isKeyActive('Numpad1') && isKeyActive('Numpad3')));
 
       if (isUlt && f.meter >= 100) {
         tryStartMove(f, 'ultimate');
       } else if (isSpecial) {
-        tryStartMove(f, 'special');
+        if (!tryStartMove(f, 'special')) tryStartMove(f, 'heavyPunch');
       } else if (isPunch) {
-        if (f.state === 'attack' && f.currentMove === 'punch1') tryStartMove(f, 'punch2');
-        else if (downHeld) tryStartMove(f, 'crouchUpper');
-        else if (fwdHeld) tryStartMove(f, 'heavyPunch');
+        if (downHeld && f.y === 0) tryStartMove(f, 'crouchUpper');
+        else if (fwdHeld && f.y === 0) tryStartMove(f, 'heavyPunch');
+        else if (f.state === 'attack' && f.currentMove === 'punch1') tryStartMove(f, 'punch2');
         else tryStartMove(f, 'punch1');
       } else if (isKick) {
-        if (f.state === 'attack' && f.currentMove === 'kick1') tryStartMove(f, 'heavyKick');
-        else if (downHeld) tryStartMove(f, 'lowSweep');
-        else if (fwdHeld) tryStartMove(f, 'heavyKick');
+        if (downHeld && f.y === 0) tryStartMove(f, 'lowSweep');
+        else if (fwdHeld && f.y === 0) tryStartMove(f, 'heavyKick');
+        else if (f.state === 'attack' && f.currentMove === 'kick1') tryStartMove(f, 'heavyKick');
         else tryStartMove(f, 'kick1');
       }
     }
 
-    // Double-tap dash detection
     function checkDoubleTap(slot, dir) {
-      if (state.screen !== 'match' || state.phase !== 'fight') return;
       const f = state.fighters[slot];
-      if (!f || f.y !== 0 || f.state === 'attack') return;
+      if (!f || state.phase !== 'fight' || state.paused) return;
       const now = performance.now();
-      if (f.lastTapDir === dir && now - f.lastTapTime < 240) {
-        f.dashFrames = 11;
+      if (f.lastTapDir === dir && now - f.lastTapTime < 260) {
+        f.dashFrames = 12;
         f.vx = dir * 560;
-        spawnBurst(f.x, -8, '#94a3b8', 7, 170);
+        spawnBurst(f.x, -10, '#94a3b8', 6, 150);
+        f.lastTapDir = 0;
+      } else {
+        f.lastTapDir = dir;
+        f.lastTapTime = now;
       }
-      f.lastTapDir = dir;
-      f.lastTapTime = now;
     }
 
-    // ---------------- 11. PASSWORD MODAL (HARSHAT LOCK) ----------------
+    // ---------------- 11. PASSWORD MODAL & CONTROLS OVERLAY ----------------
     const pwOverlay = document.getElementById('pw-overlay');
     const pwBox = document.getElementById('pw-box');
     const pwInput = document.getElementById('pw-input');
     const pwError = document.getElementById('pw-error');
+    const controlsOverlay = document.getElementById('controls-overlay');
+
+    function openControlsModal() {
+      state.controlsOpen = true;
+      controlsOverlay.classList.add('open');
+    }
+    function closeControlsModal() {
+      state.controlsOpen = false;
+      controlsOverlay.classList.remove('open');
+    }
 
     function openPasswordModal() {
       state.pwOpen = true;
       pwInput.value = '';
       pwError.textContent = '';
       pwOverlay.classList.add('open');
-      setTimeout(() => pwInput.focus(), 30);
+      if (!isTouchDevice) setTimeout(() => pwInput.focus(), 30);
     }
     function closePasswordModal() {
       state.pwOpen = false;
@@ -1502,6 +1950,7 @@
         state.p1Id = 0;
         state.selectStep = 1;
         state.p2Cursor = state.p2Cursor === 0 ? 1 : state.p2Cursor;
+        updateSelectTouchBar();
       } else {
         audio.sfxDeny();
         pwError.textContent = 'ACCESS DENIED! Only the King can play as Harshat.';
@@ -1509,13 +1958,252 @@
         void pwBox.offsetWidth;
         pwBox.classList.add('shake');
         pwInput.value = '';
-        pwInput.focus();
+        if (!isTouchDevice) pwInput.focus();
       }
     }
 
-    // ---------------- 12. KEYBOARD-ONLY GLOBAL NAVIGATION ----------------
+    // Touch Numeric Keypad & Modal Buttons
+    document.getElementById('pw-keypad').addEventListener('click', (e) => {
+      const btn = e.target.closest('.pw-key');
+      if (!btn) return;
+      audio.init();
+      navigator.vibrate?.(10);
+      if (btn.dataset.digit !== undefined) {
+        if (pwInput.value.length < 16) pwInput.value += btn.dataset.digit;
+        audio.sfxMove();
+      } else if (btn.dataset.fn === 'back') {
+        pwInput.value = pwInput.value.slice(0, -1);
+        audio.sfxBack();
+      } else if (btn.dataset.fn === 'clear') {
+        pwInput.value = '';
+        audio.sfxBack();
+      }
+    });
+    document.getElementById('pw-unlock-btn').addEventListener('click', () => { audio.init(); verifyPassword(); });
+    document.getElementById('pw-cancel-btn').addEventListener('click', () => { audio.init(); audio.sfxBack(); closePasswordModal(); });
+    document.getElementById('controls-close-btn').addEventListener('click', () => { audio.init(); audio.sfxBack(); closeControlsModal(); });
+
+    // ---------------- 11B. FULLSCREEN, ORIENTATION, & UI SYNC ----------------
+    function syncScreenBodyClasses() {
+      document.body.classList.toggle('in-match', state.screen === 'match');
+      document.body.classList.toggle('in-select', state.screen === 'select');
+      document.body.classList.toggle('touch-ui', state.touchControlsEnabled);
+      document.getElementById('btn-pad-toggle').classList.toggle('active', state.touchControlsEnabled);
+      updateSelectTouchBar();
+      resizeCanvas();
+    }
+
+    function updateSelectTouchBar() {
+      const btn = document.getElementById('sel-confirm-btn');
+      if (!btn) return;
+      btn.textContent = state.selectStep === 0 ? 'LOCK IN FIGHTER ▶' : 'SELECT OPPONENT — FIGHT! ▶';
+    }
+
+    function updateMuteButtonUI() {
+      const btn = document.getElementById('btn-mute');
+      if (btn) btn.textContent = audio.bgmEnabled ? '🔊' : '🔇';
+    }
+
+    async function requestLandscapeFullscreen() {
+      try {
+        const el = document.documentElement;
+        if (!document.fullscreenElement && el.requestFullscreen) {
+          await el.requestFullscreen();
+        } else if (!document.webkitFullscreenElement && el.webkitRequestFullscreen) {
+          el.webkitRequestFullscreen();
+        }
+      } catch (e) {}
+      try {
+        if (screen.orientation && screen.orientation.lock) {
+          await screen.orientation.lock('landscape');
+        }
+      } catch (e) {}
+      setTimeout(resizeCanvas, 150);
+    }
+
+    // Top Utility Bar & Select Touch Bar Listeners
+    document.getElementById('btn-pause').addEventListener('click', () => {
+      if (state.screen !== 'match' || state.matchOver) return;
+      audio.init();
+      state.paused = !state.paused;
+      state.pauseCursor = 0;
+      audio.sfxMove();
+    });
+    document.getElementById('btn-mute').addEventListener('click', () => {
+      audio.init();
+      audio.toggleBGM();
+    });
+    document.getElementById('btn-pad-toggle').addEventListener('click', () => {
+      audio.init();
+      state.touchControlsEnabled = !state.touchControlsEnabled;
+      audio.sfxMove();
+      syncScreenBodyClasses();
+    });
+    document.getElementById('btn-fs').addEventListener('click', () => {
+      audio.init();
+      audio.sfxMove();
+      requestLandscapeFullscreen();
+    });
+    document.getElementById('rotate-pill').addEventListener('click', () => {
+      audio.init();
+      audio.sfxMove();
+      requestLandscapeFullscreen();
+    });
+    document.getElementById('sel-back-btn').addEventListener('click', () => {
+      if (state.screen !== 'select') return;
+      audio.init(); audio.sfxBack();
+      if (state.selectStep === 1) { state.selectStep = 0; updateSelectTouchBar(); }
+      else { state.screen = 'menu'; syncScreenBodyClasses(); }
+    });
+    document.getElementById('sel-confirm-btn').addEventListener('click', () => {
+      if (state.screen !== 'select') return;
+      audio.init();
+      confirmCharacterSelection();
+    });
+
+    function confirmCharacterSelection() {
+      if (state.selectStep === 0) {
+        if (state.p1Cursor === 0 && !state.harshatUnlocked) {
+          audio.sfxConfirm();
+          openPasswordModal();
+          return;
+        }
+        audio.sfxConfirm();
+        state.p1Id = state.p1Cursor;
+        state.selectStep = 1;
+        if (state.p2Cursor === state.p1Id) state.p2Cursor = (state.p1Id + 1) % 10;
+        updateSelectTouchBar();
+      } else {
+        // Opponent selection: Harshat requires NO password!
+        audio.sfxConfirm();
+        state.p2Id = state.p2Cursor;
+        if (isTouchDevice) requestLandscapeFullscreen();
+        startMatch();
+      }
+    }
+
+    function executeMenuOption(idx) {
+      audio.sfxConfirm();
+      if (idx === 0) {
+        state.mode = 'ai'; state.screen = 'select'; state.selectStep = 0;
+        if (isTouchDevice) requestLandscapeFullscreen();
+        syncScreenBodyClasses();
+      } else if (idx === 1) {
+        state.mode = 'pvp'; state.screen = 'select'; state.selectStep = 0;
+        syncScreenBodyClasses();
+      } else if (idx === 2) {
+        state.aiDiff = (state.aiDiff + 1) % 3;
+      } else if (idx === 3) {
+        openControlsModal();
+      } else if (idx === 4) {
+        audio.toggleBGM();
+      }
+    }
+
+    // ---------------- 11C. TRUE MULTI-TOUCH FIGHTING CONTROLLER ENGINE ----------------
+    const ACTION_TO_KEY = {
+      left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS',
+      block: 'KeyU', punch: 'KeyJ', kick: 'KeyK', special: 'KeyL', ultimate: 'KeyI'
+    };
+    const HOLD_ACTIONS = new Set(['left', 'right', 'up', 'down', 'block']);
+    const activeTouches = new Map(); // touchId -> { action, zone, btn }
+
+    function recomputeTouchHoldKeys() {
+      touchKeys['KeyA'] = false;
+      touchKeys['KeyD'] = false;
+      touchKeys['KeyW'] = false;
+      touchKeys['KeyS'] = false;
+      touchKeys['KeyU'] = false;
+      document.querySelectorAll('#mobile-controls .ctrl-btn, #btn-ult').forEach(b => b.classList.remove('pressed'));
+
+      for (const info of activeTouches.values()) {
+        if (info.btn) info.btn.classList.add('pressed');
+        if (HOLD_ACTIONS.has(info.action)) {
+          touchKeys[ACTION_TO_KEY[info.action]] = true;
+        }
+      }
+    }
+
+    function fireTouchAction(action) {
+      const code = ACTION_TO_KEY[action];
+      if (!code) return;
+      navigator.vibrate?.(10);
+      if (action === 'left') checkDoubleTap(0, -1);
+      else if (action === 'right') checkDoubleTap(0, 1);
+      else if (!HOLD_ACTIONS.has(action)) {
+        triggerPlayerAttackKey(0, code);
+      }
+    }
+
+    const mobileControlsEl = document.getElementById('mobile-controls');
+
+    mobileControlsEl.addEventListener('touchstart', (e) => {
+      if (e.target.closest('#rotate-pill')) return;
+      e.preventDefault();
+      audio.init();
+      for (const t of e.changedTouches) {
+        const el = document.elementFromPoint(t.clientX, t.clientY)?.closest('[data-action]');
+        if (!el) continue;
+        const action = el.dataset.action;
+        const zone = el.dataset.zone;
+        activeTouches.set(t.identifier, { action, zone, btn: el });
+        fireTouchAction(action);
+      }
+      recomputeTouchHoldKeys();
+    }, { passive: false });
+
+    mobileControlsEl.addEventListener('touchmove', (e) => {
+      if (e.target.closest('#rotate-pill')) return;
+      e.preventDefault();
+      let changed = false;
+      for (const t of e.changedTouches) {
+        const prev = activeTouches.get(t.identifier);
+        if (!prev || prev.zone !== 'dpad') continue;
+        const el = document.elementFromPoint(t.clientX, t.clientY)?.closest('[data-action]');
+        if (el && el.dataset.zone === 'dpad' && el.dataset.action !== prev.action) {
+          activeTouches.set(t.identifier, { action: el.dataset.action, zone: 'dpad', btn: el });
+          fireTouchAction(el.dataset.action);
+          changed = true;
+        }
+      }
+      if (changed) recomputeTouchHoldKeys();
+    }, { passive: false });
+
+    const endTouchHandler = (e) => {
+      if (e.target.closest('#rotate-pill')) return;
+      e.preventDefault();
+      for (const t of e.changedTouches) activeTouches.delete(t.identifier);
+      recomputeTouchHoldKeys();
+    };
+    mobileControlsEl.addEventListener('touchend', endTouchHandler, { passive: false });
+    mobileControlsEl.addEventListener('touchcancel', endTouchHandler, { passive: false });
+
+    // Desktop mouse fallback when testing on-screen controller via 🎮 toggle
+    mobileControlsEl.addEventListener('mousedown', (e) => {
+      const el = e.target.closest('[data-action]');
+      if (!el) return;
+      e.preventDefault();
+      audio.init();
+      activeTouches.set('mouse', { action: el.dataset.action, zone: el.dataset.zone, btn: el });
+      fireTouchAction(el.dataset.action);
+      recomputeTouchHoldKeys();
+    });
+    window.addEventListener('mouseup', () => {
+      if (activeTouches.has('mouse')) {
+        activeTouches.delete('mouse');
+        recomputeTouchHoldKeys();
+      }
+    });
+
+    // ---------------- 12. KEYBOARD-ONLY + TOUCH CANVAS NAVIGATION ----------------
     window.addEventListener('keydown', (e) => {
       audio.init();
+      if (state.controlsOpen) {
+        if (e.code === 'Escape' || e.code === 'Enter' || e.code === 'Space') {
+          e.preventDefault(); audio.sfxBack(); closeControlsModal();
+        }
+        return;
+      }
       // Password modal captures all keys cleanly
       if (state.pwOpen) {
         if (e.code === 'Enter') { e.preventDefault(); verifyPassword(); }
@@ -1537,19 +2225,15 @@
       if (state.screen === 'menu' && firstPress) {
         audio.startBGM('menu');
         if (e.code === 'ArrowUp' || e.code === 'KeyW') {
-          state.menuCursor = (state.menuCursor + 3) % 4; audio.sfxMove();
+          state.menuCursor = (state.menuCursor + 4) % 5; audio.sfxMove();
         } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
-          state.menuCursor = (state.menuCursor + 1) % 4; audio.sfxMove();
+          state.menuCursor = (state.menuCursor + 1) % 5; audio.sfxMove();
         } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
           if (state.menuCursor === 2) { state.aiDiff = (state.aiDiff + 2) % 3; audio.sfxMove(); }
         } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
           if (state.menuCursor === 2) { state.aiDiff = (state.aiDiff + 1) % 3; audio.sfxMove(); }
         } else if (e.code === 'Enter' || e.code === 'Space') {
-          audio.sfxConfirm();
-          if (state.menuCursor === 0) { state.mode = 'ai'; state.screen = 'select'; state.selectStep = 0; }
-          else if (state.menuCursor === 1) { state.mode = 'pvp'; state.screen = 'select'; state.selectStep = 0; }
-          else if (state.menuCursor === 2) { state.aiDiff = (state.aiDiff + 1) % 3; }
-          else if (state.menuCursor === 3) { audio.toggleBGM(); }
+          executeMenuOption(state.menuCursor);
         }
         return;
       }
@@ -1566,25 +2250,10 @@
           state[cur] = (state[cur] + 5) % 10; audio.sfxMove();
         } else if (e.code === 'Escape' || e.code === 'Backspace') {
           audio.sfxBack();
-          if (state.selectStep === 1) state.selectStep = 0;
-          else state.screen = 'menu';
+          if (state.selectStep === 1) { state.selectStep = 0; updateSelectTouchBar(); }
+          else { state.screen = 'menu'; syncScreenBodyClasses(); }
         } else if (e.code === 'Enter' || e.code === 'Space') {
-          if (state.selectStep === 0) {
-            if (state.p1Cursor === 0 && !state.harshatUnlocked) {
-              audio.sfxConfirm();
-              openPasswordModal();
-              return;
-            }
-            audio.sfxConfirm();
-            state.p1Id = state.p1Cursor;
-            state.selectStep = 1;
-            if (state.p2Cursor === state.p1Id) state.p2Cursor = (state.p1Id + 1) % 10;
-          } else {
-            // Opponent selection: Harshat requires NO password!
-            audio.sfxConfirm();
-            state.p2Id = state.p2Cursor;
-            startMatch();
-          }
+          confirmCharacterSelection();
         }
         return;
       }
@@ -1594,10 +2263,7 @@
           if (e.code === 'ArrowUp' || e.code === 'KeyW') { state.postCursor = (state.postCursor + 2) % 3; audio.sfxMove(); }
           else if (e.code === 'ArrowDown' || e.code === 'KeyS') { state.postCursor = (state.postCursor + 1) % 3; audio.sfxMove(); }
           else if (e.code === 'Enter' || e.code === 'Space') {
-            audio.sfxConfirm();
-            if (state.postCursor === 0) startMatch();
-            else if (state.postCursor === 1) { state.screen = 'select'; state.selectStep = 0; audio.startBGM('menu'); }
-            else { state.screen = 'menu'; audio.startBGM('menu'); }
+            executePostMatchOption(state.postCursor);
           }
           return;
         }
@@ -1613,11 +2279,7 @@
           if (e.code === 'ArrowUp' || e.code === 'KeyW') { state.pauseCursor = (state.pauseCursor + 3) % 4; audio.sfxMove(); }
           else if (e.code === 'ArrowDown' || e.code === 'KeyS') { state.pauseCursor = (state.pauseCursor + 1) % 4; audio.sfxMove(); }
           else if (e.code === 'Enter' || e.code === 'Space') {
-            audio.sfxConfirm();
-            if (state.pauseCursor === 0) state.paused = false;
-            else if (state.pauseCursor === 1) startMatch();
-            else if (state.pauseCursor === 2) { state.screen = 'select'; state.selectStep = 0; audio.startBGM('menu'); }
-            else { state.screen = 'menu'; audio.startBGM('menu'); }
+            executePauseOption(state.pauseCursor);
           }
           return;
         }
@@ -1636,8 +2298,95 @@
 
     window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
+    function executePauseOption(idx) {
+      audio.sfxConfirm();
+      if (idx === 0) state.paused = false;
+      else if (idx === 1) startMatch();
+      else if (idx === 2) { state.screen = 'select'; state.selectStep = 0; audio.startBGM('menu'); syncScreenBodyClasses(); }
+      else { state.screen = 'menu'; audio.startBGM('menu'); syncScreenBodyClasses(); }
+    }
+
+    function executePostMatchOption(idx) {
+      audio.sfxConfirm();
+      if (idx === 0) startMatch();
+      else if (idx === 1) { state.screen = 'select'; state.selectStep = 0; audio.startBGM('menu'); syncScreenBodyClasses(); }
+      else { state.screen = 'menu'; audio.startBGM('menu'); syncScreenBodyClasses(); }
+    }
+
+    // Direct Canvas Touch / Click Hit-Testing for Menus, Character Select, Pause & Victory
+    function handleCanvasTap(clientX, clientY) {
+      if (state.pwOpen || state.controlsOpen) return;
+      audio.init();
+      const rect = canvas.getBoundingClientRect();
+      const scale = Math.min(rect.width / VIRTUAL_W, rect.height / VIRTUAL_H);
+      const offX = (rect.width - VIRTUAL_W * scale) * 0.5;
+      const offY = (rect.height - VIRTUAL_H * scale) * 0.5;
+      const vx = (clientX - rect.left - offX) / scale;
+      const vy = (clientY - rect.top - offY) / scale;
+      if (vx < 0 || vx > VIRTUAL_W || vy < 0 || vy > VIRTUAL_H) return;
+
+      if (state.screen === 'menu') {
+        audio.startBGM('menu');
+        for (let i = 0; i < 5; i++) {
+          const y = 286 + i * 58;
+          if (vx >= VIRTUAL_W * 0.5 - 236 && vx <= VIRTUAL_W * 0.5 + 236 && vy >= y && vy <= y + 48) {
+            state.menuCursor = i;
+            executeMenuOption(i);
+            return;
+          }
+        }
+      } else if (state.screen === 'select') {
+        const cellW = 196, cellH = 104, gap = 14;
+        const startX = (VIRTUAL_W - (5 * cellW + 4 * gap)) * 0.5;
+        const startY = 446;
+        for (let idx = 0; idx < 10; idx++) {
+          const col = idx % 5;
+          const row = Math.floor(idx / 5);
+          const x = startX + col * (cellW + gap);
+          const y = startY + row * (cellH + gap);
+          if (vx >= x && vx <= x + cellW && vy >= y && vy <= y + cellH) {
+            const curKey = state.selectStep === 0 ? 'p1Cursor' : 'p2Cursor';
+            if (state[curKey] === idx) {
+              confirmCharacterSelection();
+            } else {
+              state[curKey] = idx;
+              audio.sfxMove();
+              navigator.vibrate?.(8);
+            }
+            return;
+          }
+        }
+      } else if (state.screen === 'match' && (state.paused || state.matchOver)) {
+        const optsCount = state.matchOver ? 3 : 4;
+        const boxY = state.matchOver ? 425 : 220;
+        for (let i = 0; i < optsCount; i++) {
+          const y = boxY + 62 + i * 52;
+          if (vx >= VIRTUAL_W * 0.5 - 180 && vx <= VIRTUAL_W * 0.5 + 180 && vy >= y && vy <= y + 42) {
+            if (state.matchOver) { state.postCursor = i; executePostMatchOption(i); }
+            else { state.pauseCursor = i; executePauseOption(i); }
+            return;
+          }
+        }
+      }
+    }
+
+    // Unlock Web Audio cleanly on first touch or pointer interaction
+    const unlockAudioOnce = () => {
+      audio.init();
+      if (state.screen === 'menu' && audio.bgmEnabled) audio.startBGM('menu');
+    };
+    window.addEventListener('touchstart', unlockAudioOnce, { once: true, passive: true });
+    window.addEventListener('pointerdown', unlockAudioOnce, { once: true, passive: true });
+
     // ---------------- 13. MATCH PHYSICS & SIMULATION UPDATE ----------------
     function updateMatch(dt) {
+      // Keep Ultimate touch button synced with P1 meter
+      const ultBtn = document.getElementById('btn-ult');
+      if (ultBtn && state.fighters[0]) {
+        const ready = state.fighters[0].meter >= 100 && state.phase === 'fight';
+        ultBtn.classList.toggle('ready', ready);
+      }
+
       if (state.paused || state.matchOver) return;
 
       if (state.ultFlash > 0) state.ultFlash = Math.max(0, state.ultFlash - dt);
@@ -1824,27 +2573,87 @@
         if (state.trails[i].life <= 0) state.trails.splice(i, 1);
       }
       for (let i = state.popups.length - 1; i >= 0; i--) {
-        state.popups[i].y -= 36 * dt;
         state.popups[i].life -= dt;
+        state.popups[i].y -= 38 * dt;
         if (state.popups[i].life <= 0) state.popups.splice(i, 1);
       }
       for (const e of state.embers) {
-        e.x += e.vx * dt; e.y += e.vy * dt;
+        e.x += e.vx * dt;
+        e.y += e.vy * dt;
         if (e.y < -10) { e.y = VIRTUAL_H + 10; e.x = Math.random() * VIRTUAL_W; }
         if (e.x < -10) e.x = VIRTUAL_W + 10;
         if (e.x > VIRTUAL_W + 10) e.x = -10;
       }
     }
 
-    // ---------------- 14. HRIT CAMPUS FIGHTING ARENA RENDERER ----------------
-    function drawArenaBackground(ctx, camX, t) {
-      // 1. Deep twilight fighting sky
-      const sky = ctx.createLinearGradient(0, 0, 0, 500);
+    // ---------------- 14. HRIT CAMPUS FIGHTING ARENA RENDERER (CACHED FOR MOBILE GPU) ----------------
+    let bgSkyCanvas = null;
+    let bgCampusCanvas = null;
+
+    function buildBackgroundCaches() {
+      // Cache static twilight sky
+      bgSkyCanvas = document.createElement('canvas');
+      bgSkyCanvas.width = VIRTUAL_W; bgSkyCanvas.height = 500;
+      const sctx = bgSkyCanvas.getContext('2d');
+      const sky = sctx.createLinearGradient(0, 0, 0, 500);
       sky.addColorStop(0, '#050814');
       sky.addColorStop(0.5, '#111b36');
       sky.addColorStop(1, '#26182c');
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+      sctx.fillStyle = sky;
+      sctx.fillRect(0, 0, VIRTUAL_W, 500);
+
+      // Cache wide HRIT College Campus facade + windows + trees for smooth single-draw parallax
+      bgCampusCanvas = document.createElement('canvas');
+      bgCampusCanvas.width = 1600; bgCampusCanvas.height = 500;
+      const cctx = bgCampusCanvas.getContext('2d');
+      const bx = 800;
+
+      cctx.fillStyle = '#0e1629';
+      cctx.fillRect(bx - 560, 155, 1120, 315);
+      cctx.fillStyle = '#16213c';
+      cctx.fillRect(bx - 210, 118, 420, 352);
+      cctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+      cctx.lineWidth = 2;
+      cctx.strokeRect(bx - 210, 118, 420, 352);
+
+      for (let row = 0; row < 3; row++) {
+        for (let col = -7; col <= 7; col++) {
+          if (Math.abs(col) <= 2 && row === 0) continue;
+          const wx = bx + col * 68 - 22;
+          const wy = 195 + row * 68;
+          const lit = ((col * 7 + row * 3) & 3) !== 0;
+          cctx.fillStyle = lit ? 'rgba(254, 240, 138, 0.28)' : 'rgba(15, 23, 42, 0.8)';
+          cctx.fillRect(wx, wy, 44, 34);
+          cctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+          cctx.strokeRect(wx, wy, 44, 34);
+        }
+      }
+
+      cctx.fillStyle = '#070b14';
+      cctx.fillRect(bx - 195, 136, 390, 56);
+      cctx.strokeStyle = '#facc15';
+      cctx.lineWidth = 2.5;
+      cctx.strokeRect(bx - 195, 136, 390, 56);
+      cctx.font = '900 22px Orbitron, sans-serif';
+      cctx.fillStyle = '#fde047';
+      cctx.textAlign = 'center';
+      cctx.fillText('HRIT BCA FIGHTING ARENA', bx, 166);
+      cctx.font = '700 12px Rajdhani, sans-serif';
+      cctx.fillStyle = '#38bdf8';
+      cctx.fillText('SCHOOL OF COMPUTER APPLICATIONS • SECTION B', bx, 184);
+
+      cctx.fillStyle = '#08101c';
+      [-580, -490, 490, 580].forEach(tx => {
+        cctx.beginPath();
+        cctx.arc(bx + tx, 385, 68, 0, Math.PI * 2);
+        cctx.arc(bx + tx + 34, 410, 52, 0, Math.PI * 2);
+        cctx.fill();
+      });
+    }
+
+    function drawArenaBackground(ctx, camX, t) {
+      // 1. Cached deep twilight fighting sky
+      if (bgSkyCanvas) ctx.drawImage(bgSkyCanvas, 0, 0);
 
       // Sweeping volumetric stadium floodlights
       const drawBeam = (bx, ang, col) => {
@@ -1864,53 +2673,10 @@
       drawBeam(220, Math.sin(t * 0.5) * 0.18 + 0.16, 'rgba(56, 189, 248, 0.14)');
       drawBeam(1060, -Math.sin(t * 0.45) * 0.18 - 0.16, 'rgba(250, 204, 21, 0.13)');
 
-      // 2. Parallax HRIT College Campus Building Facade
-      const bx = VIRTUAL_W * 0.5 - camX * 0.32;
-      ctx.fillStyle = '#0e1629';
-      ctx.fillRect(bx - 560, 155, 1120, 315);
-      // Architectural wings & parapet
-      ctx.fillStyle = '#16213c';
-      ctx.fillRect(bx - 210, 118, 420, 352);
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(bx - 210, 118, 420, 352);
-
-      // Illuminated Classroom Windows
-      for (let row = 0; row < 3; row++) {
-        for (let col = -7; col <= 7; col++) {
-          if (Math.abs(col) <= 2 && row === 0) continue;
-          const wx = bx + col * 68 - 22;
-          const wy = 195 + row * 68;
-          const lit = ((col * 7 + row * 3) & 3) !== 0;
-          ctx.fillStyle = lit ? 'rgba(254, 240, 138, 0.28)' : 'rgba(15, 23, 42, 0.8)';
-          ctx.fillRect(wx, wy, 44, 34);
-          ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
-          ctx.strokeRect(wx, wy, 44, 34);
-        }
+      // 2. Single-draw cached Parallax HRIT College Campus Building Facade
+      if (bgCampusCanvas) {
+        ctx.drawImage(bgCampusCanvas, VIRTUAL_W * 0.5 - 800 - camX * 0.32, 0);
       }
-
-      // Glowing HRIT BCA ARENA Architectural Sign
-      ctx.fillStyle = '#070b14';
-      ctx.fillRect(bx - 195, 136, 390, 56);
-      ctx.strokeStyle = '#facc15';
-      ctx.lineWidth = 2.5;
-      ctx.strokeRect(bx - 195, 136, 390, 56);
-      ctx.font = '900 22px Orbitron, sans-serif';
-      ctx.fillStyle = '#fde047';
-      ctx.textAlign = 'center';
-      ctx.fillText('HRIT BCA FIGHTING ARENA', bx, 166);
-      ctx.font = '700 12px Rajdhani, sans-serif';
-      ctx.fillStyle = '#38bdf8';
-      ctx.fillText('SCHOOL OF COMPUTER APPLICATIONS • SECTION B', bx, 184);
-
-      // Campus Trees silhouettes on left & right
-      ctx.fillStyle = '#08101c';
-      [-580, -490, 490, 580].forEach(tx => {
-        ctx.beginPath();
-        ctx.arc(bx + tx, 385, 68, 0, Math.PI * 2);
-        ctx.arc(bx + tx + 34, 410, 52, 0, Math.PI * 2);
-        ctx.fill();
-      });
 
       // 3. Cheering Student Crowd Silhouettes behind Stage Barriers
       const cx = -camX * 0.58;
@@ -2125,13 +2891,15 @@
         ctx.fillText(label, alignRight ? x + w : x, y - 6);
       };
       drawMeter(36, 330, p1, false);
-      drawMeter(VIRTUAL_W - 366, 330, p2, true);
+      drawMeter(VIRTUAL_W - 36 - 330, 330, p2, true);
 
-      // Controls strip at very bottom center
-      ctx.textAlign = 'center';
-      ctx.font = '600 13px Rajdhani, sans-serif';
-      ctx.fillStyle = 'rgba(203, 213, 225, 0.78)';
-      ctx.fillText('P1: A/D Move • W Jump • S Crouch • J Punch • K Kick • L Special • U Block • I Ultimate   |   ESC Pause   |   M BGM', VIRTUAL_W * 0.5, VIRTUAL_H - 10);
+      // Controls strip at very bottom center (hidden when mobile touch controls are active)
+      if (!state.touchControlsEnabled) {
+        ctx.textAlign = 'center';
+        ctx.font = '600 13px Rajdhani, sans-serif';
+        ctx.fillStyle = 'rgba(203, 213, 225, 0.78)';
+        ctx.fillText('P1: A/D Move • W Jump • S Crouch • J Punch • K Kick • L Special • U Block • I Ultimate   |   ESC Pause   |   M BGM', VIRTUAL_W * 0.5, VIRTUAL_H - 10);
+      }
 
       // Cinematic Ultimate Flash Banner
       if (state.ultFlash > 0) {
@@ -2245,37 +3013,43 @@
       ctx.shadowBlur = 0;
 
       // Menu Options Box
-      const diffNames = ['NORMAL', 'HARD', 'TEKKEN MASTER'];
+      const diffNames = ['EASY', 'MEDIUM', 'HARD'];
       const items = [
-        'PLAYER VS AI',
-        'PLAYER 1 VS PLAYER 2',
+        'PLAY VS AI',
+        '2P LOCAL (DESKTOP)',
         `AI DIFFICULTY :  ◀ ${diffNames[state.aiDiff]} ▶`,
-        `ARCADE BGM :  ${audio.bgmEnabled ? 'ON' : 'OFF'}`
+        'CONTROLS & COMBOS',
+        `SOUND & BGM :  ${audio.bgmEnabled ? 'ON' : 'OFF'}`
       ];
 
       ctx.fillStyle = 'rgba(8, 12, 24, 0.88)';
-      ctx.fillRect(VIRTUAL_W * 0.5 - 260, 278, 520, 296);
+      ctx.fillRect(VIRTUAL_W * 0.5 - 264, 268, 528, 326);
       ctx.strokeStyle = 'rgba(250, 204, 21, 0.65)';
       ctx.lineWidth = 2;
-      ctx.strokeRect(VIRTUAL_W * 0.5 - 260, 278, 520, 296);
+      ctx.strokeRect(VIRTUAL_W * 0.5 - 264, 268, 528, 326);
 
       items.forEach((txt, i) => {
-        const y = 304 + i * 62;
+        const y = 286 + i * 58;
         const active = i === state.menuCursor;
-        ctx.fillStyle = active ? 'rgba(250, 204, 21, 0.2)' : 'rgba(255,255,255,0.04)';
-        ctx.fillRect(VIRTUAL_W * 0.5 - 228, y, 456, 48);
+        ctx.fillStyle = active ? 'rgba(250, 204, 21, 0.22)' : 'rgba(255,255,255,0.04)';
+        ctx.fillRect(VIRTUAL_W * 0.5 - 236, y, 472, 46);
         ctx.strokeStyle = active ? '#facc15' : 'rgba(148,163,184,0.22)';
         ctx.lineWidth = active ? 2.2 : 1;
-        ctx.strokeRect(VIRTUAL_W * 0.5 - 228, y, 456, 48);
-        ctx.font = '700 20px Orbitron, sans-serif';
+        ctx.strokeRect(VIRTUAL_W * 0.5 - 236, y, 472, 46);
+        ctx.font = '700 19px Orbitron, sans-serif';
         ctx.fillStyle = active ? '#fef08a' : '#cbd5e1';
-        ctx.fillText(active ? `▶  ${txt}` : txt, VIRTUAL_W * 0.5, y + 31);
+        ctx.fillText(active ? `▶  ${txt}` : txt, VIRTUAL_W * 0.5, y + 30);
       });
 
-      // Keyboard Footer
+      // Keyboard / Touch Footer
       ctx.font = '700 16px Rajdhani, sans-serif';
       ctx.fillStyle = '#94a3b8';
-      ctx.fillText('KEYBOARD ONLY:  [W / S] or [UP / DOWN] Navigate   •   [ENTER / SPACE] Confirm   •   [M] Toggle BGM', VIRTUAL_W * 0.5, VIRTUAL_H - 28);
+      ctx.fillText(
+        state.touchControlsEnabled
+          ? 'TAP ANY OPTION TO PLAY   •   USE ⛶ ↻ FOR LANDSCAPE FULLSCREEN'
+          : 'KEYBOARD: [W/S] or [UP/DOWN] Navigate   •   [ENTER/SPACE] Confirm   •   [M] Toggle BGM',
+        VIRTUAL_W * 0.5, VIRTUAL_H - 26
+      );
     }
 
     function drawCharSelect(ctx, t) {
@@ -2293,7 +3067,12 @@
       );
       ctx.font = '600 15px Rajdhani, sans-serif';
       ctx.fillStyle = '#cbd5e1';
-      ctx.fillText('[WASD / ARROWS] Move Cursor   •   [ENTER / SPACE] Lock In   •   [ESC] Back', VIRTUAL_W * 0.5, 72);
+      ctx.fillText(
+        state.touchControlsEnabled
+          ? 'TAP A FIGHTER TO PREVIEW • TAP AGAIN OR PRESS LOCK IN BUTTON BELOW'
+          : '[WASD / ARROWS] Move Cursor   •   [ENTER / SPACE] Lock In   •   [ESC] Back',
+        VIRTUAL_W * 0.5, 72
+      );
 
       const p1Def = FIGHTERS[state.selectStep === 0 ? state.p1Cursor : state.p1Id];
       const p2Def = FIGHTERS[state.selectStep === 1 ? state.p2Cursor : state.p2Cursor];
@@ -2370,9 +3149,9 @@
       drawStatCard(VIRTUAL_W - 334, p2Def, state.mode === 'ai' ? 'OPPONENT (CPU)' : 'OPPONENT (P2)', false);
 
       // 10-Fighter Roster Grid (2 rows x 5 columns)
-      const cellW = 196, cellH = 112, gap = 14;
+      const cellW = 196, cellH = 104, gap = 14;
       const startX = (VIRTUAL_W - (5 * cellW + 4 * gap)) * 0.5;
-      const startY = 456;
+      const startY = 446;
 
       FIGHTERS.forEach((def, idx) => {
         const col = idx % 5;
@@ -2387,22 +3166,22 @@
         ctx.fillStyle = def.isHarshat ? 'rgba(65, 42, 8, 0.92)' : 'rgba(13, 19, 34, 0.92)';
         ctx.fillRect(x, y, cellW, cellH);
 
-        ctx.drawImage(PORTRAITS[idx], x + 8, y + 10, 84, 92);
+        ctx.drawImage(PORTRAITS[idx], x + 8, y + 8, 84, 88);
 
         ctx.textAlign = 'left';
         ctx.font = '900 16px Orbitron, sans-serif';
         ctx.fillStyle = def.isHarshat ? '#fde047' : '#f8fafc';
-        ctx.fillText(def.name, x + 100, y + 36);
+        ctx.fillText(def.name, x + 100, y + 32);
         ctx.font = '600 13px Rajdhani, sans-serif';
         ctx.fillStyle = '#94a3b8';
-        ctx.fillText(def.title, x + 100, y + 56);
+        ctx.fillText(def.title, x + 100, y + 52);
         ctx.fillStyle = '#22c55e';
-        ctx.fillText(`HP ${def.hp}`, x + 100, y + 78);
+        ctx.fillText(`HP ${def.hp}`, x + 100, y + 72);
 
         if (def.isHarshat) {
           ctx.font = '700 11px Orbitron, sans-serif';
           ctx.fillStyle = locked ? '#fb7185' : '#4ade80';
-          ctx.fillText(locked ? 'LOCKED (P1)' : 'KING READY', x + 100, y + 98);
+          ctx.fillText(locked ? 'LOCKED (P1)' : 'KING READY', x + 100, y + 92);
         }
 
         // Border highlight
@@ -2512,8 +3291,12 @@
     let canvas, ctx, lastTime = performance.now();
 
     function resizeCanvas() {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const w = window.innerWidth, h = window.innerHeight;
+      if (!canvas) return;
+      const container = document.getElementById('canvas-container');
+      const rect = container.getBoundingClientRect();
+      const w = Math.max(1, rect.width || window.innerWidth);
+      const h = Math.max(1, rect.height || window.innerHeight);
+      const dpr = Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.5 : 2);
       canvas.width = Math.floor(w * dpr);
       canvas.height = Math.floor(h * dpr);
       canvas.style.width = w + 'px';
@@ -2558,8 +3341,27 @@
       canvas = document.getElementById('game-canvas');
       ctx = canvas.getContext('2d');
       buildPortraits();
+      buildBackgroundCaches();
+      syncScreenBodyClasses();
+      updateMuteButtonUI();
       resizeCanvas();
+
+      // Direct canvas touch/click support for menus, character select, pause & victory screens
+      let lastTapTime = 0;
+      canvas.addEventListener('touchend', (e) => {
+        if (state.screen === 'match' && !state.paused && !state.matchOver) return;
+        e.preventDefault();
+        lastTapTime = performance.now();
+        const t = e.changedTouches[0];
+        if (t) handleCanvasTap(t.clientX, t.clientY);
+      }, { passive: false });
+      canvas.addEventListener('click', (e) => {
+        if (performance.now() - lastTapTime < 400) return; // avoid double-trigger after touchend
+        handleCanvasTap(e.clientX, e.clientY);
+      });
+
       window.addEventListener('resize', resizeCanvas);
+      window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 150));
       requestAnimationFrame(gameLoop);
     };
   </script>
