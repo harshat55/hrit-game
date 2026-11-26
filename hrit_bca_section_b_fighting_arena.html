@@ -1,0 +1,2567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HRIT BCA SECTION B – FIGHTING ARENA</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Rajdhani:wght@600;700&family=Inter:wght@500;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #05070c; color: #f8fafc;
+      font-family: 'Rajdhani', 'Inter', sans-serif;
+    }
+    #stage-wrap {
+      position: fixed; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(circle at 50% 40%, #0f172a 0%, #03050a 100%);
+    }
+    #game-canvas {
+      display: block;
+      width: 100%; height: 100%;
+      image-rendering: auto;
+    }
+    /* Keyboard-only Password Modal */
+    #pw-overlay {
+      position: fixed; inset: 0; z-index: 50;
+      background: rgba(3, 5, 12, 0.86);
+      backdrop-filter: blur(8px);
+      display: none; align-items: center; justify-content: center;
+    }
+    #pw-overlay.open { display: flex; }
+    #pw-box {
+      width: min(480px, 92vw);
+      background: linear-gradient(160deg, #1b1408 0%, #090d18 55%, #160a0e 100%);
+      border: 2px solid #facc15;
+      border-radius: 14px;
+      padding: 28px 30px;
+      text-align: center;
+      box-shadow: 0 0 50px rgba(250, 204, 21, 0.38), inset 0 0 24px rgba(250, 204, 21, 0.12);
+    }
+    #pw-box.shake { animation: pwShake 0.4s ease; }
+    @keyframes pwShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-12px); }
+      40% { transform: translateX(12px); }
+      60% { transform: translateX(-8px); }
+      80% { transform: translateX(8px); }
+    }
+    .pw-kicker {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.78rem; letter-spacing: 0.2em; color: #facc15;
+    }
+    .pw-title {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 1.55rem; font-weight: 900; color: #fef08a;
+      margin: 6px 0 10px;
+      text-shadow: 0 0 18px rgba(250, 204, 21, 0.5);
+    }
+    .pw-desc { font-size: 0.96rem; color: #cbd5e1; margin-bottom: 16px; line-height: 1.4; }
+    #pw-input {
+      width: 100%; padding: 14px 16px;
+      background: rgba(4, 7, 15, 0.92);
+      border: 2px solid rgba(250, 204, 21, 0.65);
+      border-radius: 10px;
+      color: #fef08a;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 1.35rem; letter-spacing: 0.3em; text-align: center;
+      outline: none;
+    }
+    #pw-input:focus { border-color: #fef08a; box-shadow: 0 0 20px rgba(250, 204, 21, 0.45); }
+    #pw-error {
+      min-height: 24px; margin-top: 12px;
+      font-family: 'Rajdhani', sans-serif; font-weight: 700;
+      font-size: 1.02rem; color: #f87171; letter-spacing: 0.04em;
+    }
+    .pw-hints {
+      margin-top: 14px; font-size: 0.84rem; color: #94a3b8;
+      display: flex; justify-content: center; gap: 18px;
+    }
+    .kbd {
+      display: inline-block; padding: 2px 7px; border-radius: 5px;
+      background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.28);
+      color: #fff; font-family: 'Orbitron', sans-serif; font-size: 0.72rem;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage-wrap">
+    <canvas id="game-canvas"></canvas>
+  </div>
+
+  <!-- Password Protection Modal for Harshat (Player 1 selection only) -->
+  <div id="pw-overlay">
+    <div id="pw-box">
+      <div class="pw-kicker">SOVEREIGN ACCESS LOCK</div>
+      <div class="pw-title">UNLOCK HARSHAT</div>
+      <div class="pw-desc">
+        Harshat is the most powerful fighter in HRIT BCA Section B.<br>
+        Enter the royal access password to select him as YOUR FIGHTER.
+      </div>
+      <input id="pw-input" type="password" autocomplete="off" placeholder="••••••••••" />
+      <div id="pw-error"></div>
+      <div class="pw-hints">
+        <span><span class="kbd">ENTER</span> Confirm</span>
+        <span><span class="kbd">ESC</span> Cancel</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       HRIT BCA SECTION B – FIGHTING ARENA (Tekken 3 Inspired 2D Fighting Game)
+       - 16-bone articulated realistic-stylized martial artist renderer
+       - 10 unique fighters with individual stances, portraits, specials & ultimates
+       - 100% keyboard-only navigation + Local 2P & Smart AI modes
+       - Best-of-3 rounds, 99s timer, real hitboxes, combos, hitstop & VFX
+       ========================================================================= */
+
+    const VIRTUAL_W = 1280;
+    const VIRTUAL_H = 720;
+    const STAGE_LEFT = -660;
+    const STAGE_RIGHT = 660;
+    const FLOOR_Y = 595; // screen baseline reference
+    const GRAVITY = 2550;
+
+    // ---------------- 1. PROCEDURAL 90s TEKKEN-STYLE AUDIO ENGINE ----------------
+    class ArcadeAudio {
+      constructor() {
+        this.ctx = null;
+        this.bgmEnabled = true;
+        this.bgmTimer = null;
+        this.step = 0;
+        this.mode = 'menu';
+      }
+      init() {
+        try {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) this.ctx = new AC();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+        } catch (e) {}
+      }
+      tone(f1, f2, dur, type = 'sawtooth', vol = 0.2) {
+        if (!this.ctx) return;
+        try {
+          const now = this.ctx.currentTime;
+          const o = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          o.type = type;
+          o.frequency.setValueAtTime(f1, now);
+          if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(24, f2), now + dur);
+          g.gain.setValueAtTime(vol, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          o.connect(g); g.connect(this.ctx.destination);
+          o.start(now); o.stop(now + dur);
+        } catch (e) {}
+      }
+      noise(dur, vol = 0.22, freq = 900, type = 'bandpass') {
+        if (!this.ctx) return;
+        try {
+          const now = this.ctx.currentTime;
+          const len = Math.max(1, Math.floor(this.ctx.sampleRate * dur));
+          const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+          const d = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+          const src = this.ctx.createBufferSource(); src.buffer = buf;
+          const flt = this.ctx.createBiquadFilter(); flt.type = type; flt.frequency.value = freq;
+          const g = this.ctx.createGain();
+          g.gain.setValueAtTime(vol, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          src.connect(flt); flt.connect(g); g.connect(this.ctx.destination);
+          src.start(now);
+        } catch (e) {}
+      }
+      sfxMove() { this.tone(420, 560, 0.05, 'triangle', 0.11); }
+      sfxConfirm() { this.tone(520, 880, 0.09, 'square', 0.14); setTimeout(() => this.tone(880, 1180, 0.1, 'triangle', 0.13), 55); }
+      sfxBack() { this.tone(360, 210, 0.08, 'triangle', 0.13); }
+      sfxDeny() { this.tone(150, 95, 0.16, 'sawtooth', 0.24); setTimeout(() => this.tone(125, 78, 0.22, 'sawtooth', 0.24), 140); }
+      sfxFanfare() { [392, 523.25, 659.25, 784, 1046.5].forEach((f, i) => setTimeout(() => this.tone(f, f * 1.01, 0.28, 'triangle', 0.2), i * 95)); }
+      sfxWhoosh(heavy = false) { this.noise(heavy ? 0.16 : 0.1, heavy ? 0.16 : 0.1, heavy ? 520 : 1200, 'bandpass'); }
+      sfxHitLight() { this.tone(210, 68, 0.09, 'triangle', 0.26); this.noise(0.08, 0.22, 1300, 'highpass'); }
+      sfxHitHeavy() {
+        this.tone(160, 38, 0.22, 'sawtooth', 0.34);
+        this.tone(95, 32, 0.25, 'sine', 0.32);
+        this.noise(0.18, 0.3, 620, 'bandpass');
+      }
+      sfxBlock() { this.tone(920, 1380, 0.08, 'square', 0.16); this.noise(0.06, 0.16, 2400, 'highpass'); }
+      sfxSpecial() { this.tone(240, 920, 0.26, 'sawtooth', 0.22); this.noise(0.22, 0.18, 900, 'bandpass'); }
+      sfxUltimate() {
+        this.tone(120, 680, 0.45, 'sawtooth', 0.28);
+        this.tone(80, 34, 0.65, 'sine', 0.34);
+        this.noise(0.45, 0.28, 450, 'lowpass');
+      }
+      sfxKO() {
+        this.tone(180, 36, 0.6, 'sawtooth', 0.36);
+        this.noise(0.5, 0.32, 320, 'lowpass');
+      }
+      sfxAnnounce() { this.tone(330, 660, 0.16, 'triangle', 0.18); }
+
+      startBGM(mode = 'fight') {
+        if (!this.bgmEnabled) return;
+        if (this.mode === mode && this.bgmTimer) return;
+        this.stopBGM();
+        this.mode = mode;
+        this.step = 0;
+        const bpmMs = mode === 'fight' ? 132 : 175;
+        // Tekken-3 inspired electronic-rock bass & synth riff
+        const fightBass = [82.4, 82.4, 98, 82.4, 110, 98, 73.4, 82.4, 82.4, 82.4, 123.5, 110, 98, 92.5, 82.4, 73.4];
+        const fightLead = [329.6, 0, 392, 440, 493.8, 0, 440, 392, 329.6, 0, 493.8, 523.2, 587.3, 493.8, 440, 392];
+        const menuBass  = [110, 110, 130.8, 110, 146.8, 130.8, 98, 110];
+        const menuLead  = [440, 0, 523.2, 659.2, 587.3, 0, 523.2, 440];
+
+        this.bgmTimer = setInterval(() => {
+          if (!this.bgmEnabled || !this.ctx || this.ctx.state !== 'running') return;
+          const now = this.ctx.currentTime;
+          try {
+            const bArr = mode === 'fight' ? fightBass : menuBass;
+            const lArr = mode === 'fight' ? fightLead : menuLead;
+            const i = this.step % bArr.length;
+
+            // Driving synth bass
+            const o = this.ctx.createOscillator();
+            const f = this.ctx.createBiquadFilter();
+            const g = this.ctx.createGain();
+            o.type = 'sawtooth'; o.frequency.setValueAtTime(bArr[i], now);
+            f.type = 'lowpass'; f.frequency.value = mode === 'fight' ? 540 : 380;
+            g.gain.setValueAtTime(mode === 'fight' ? 0.085 : 0.06, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+            o.connect(f); f.connect(g); g.connect(this.ctx.destination);
+            o.start(now); o.stop(now + 0.12);
+
+            // Kick / Snare pulse in fight mode
+            if (mode === 'fight') {
+              if (i % 4 === 0) this.tone(125, 36, 0.09, 'sine', 0.12);
+              if (i % 4 === 2) this.noise(0.06, 0.07, 1600, 'highpass');
+            }
+            // Lead melody
+            if (lArr[i] > 0) {
+              const o2 = this.ctx.createOscillator();
+              const g2 = this.ctx.createGain();
+              o2.type = mode === 'fight' ? 'square' : 'triangle';
+              o2.frequency.setValueAtTime(lArr[i], now);
+              g2.gain.setValueAtTime(mode === 'fight' ? 0.036 : 0.028, now);
+              g2.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+              o2.connect(g2); g2.connect(this.ctx.destination);
+              o2.start(now); o2.stop(now + 0.13);
+            }
+          } catch (e) {}
+          this.step++;
+        }, bpmMs);
+      }
+      stopBGM() {
+        if (this.bgmTimer) { clearInterval(this.bgmTimer); this.bgmTimer = null; }
+      }
+      toggleBGM() {
+        this.bgmEnabled = !this.bgmEnabled;
+        if (this.bgmEnabled) this.startBGM(this.mode || 'menu');
+        else this.stopBGM();
+      }
+    }
+    const audio = new ArcadeAudio();
+
+    // ---------------- 2. 10 UNIQUE FIGHTERS DEFINITION ----------------
+    const FIGHTERS = [
+      {
+        id: 0, name: 'HARSHAT', title: 'The Sovereign King', gender: 'M', build: 1.07, height: 1.05,
+        hp: 1400, atk: 98, spd: 92, def: 95,
+        stance: 'mishima', style: 'Mishima Sovereign Style',
+        specialName: 'Sovereign Electric Uppercut', ultimateName: "Emperor's Judgment",
+        skin: '#d9a47c', skinDark: '#a6714d', skinLight: '#f1c6a4',
+        hair: '#0f1219', hairHi: '#374151', hairStyle: 'mishima',
+        eye: '#facc15', primary: '#11141d', primaryHi: '#272e40', secondary: '#090b10',
+        accent: '#facc15', accentGlow: '#fde047', wraps: '#d97706', boots: '#18181b',
+        outfit: 'overcoat', aura: '#facc15', isHarshat: true
+      },
+      {
+        id: 1, name: 'DHRUV', title: 'Iron Striker', gender: 'M', build: 1.02, height: 1.01,
+        hp: 1050, atk: 86, spd: 85, def: 82,
+        stance: 'boxing', style: 'Varsity Kickboxing',
+        specialName: 'Crimson Meteor Rush', ultimateName: 'Dragon Breaker',
+        skin: '#d39b74', skinDark: '#9e6945', skinLight: '#ebbd9b',
+        hair: '#14171f', hairHi: '#3f4759', hairStyle: 'undercut',
+        eye: '#ef4444', primary: '#b91c1c', primaryHi: '#ef4444', secondary: '#171b24',
+        accent: '#f8fafc', accentGlow: '#f87171', wraps: '#e2e8f0', boots: '#1e293b',
+        outfit: 'varsity', aura: '#ef4444'
+      },
+      {
+        id: 2, name: 'GLORY', title: 'Lightning Blade', gender: 'F', build: 0.88, height: 0.96,
+        hp: 980, atk: 84, spd: 95, def: 78,
+        stance: 'tkd', style: 'Volt Taekwondo',
+        specialName: 'Volt Crescent Kick', ultimateName: 'Storm Overdrive',
+        skin: '#d59d78', skinDark: '#9f6b49', skinLight: '#f0c09e',
+        hair: '#151922', hairHi: '#22d3ee', hairStyle: 'ponytail',
+        eye: '#22d3ee', primary: '#0891b2', primaryHi: '#22d3ee', secondary: '#1e293b',
+        accent: '#cbd5e1', accentGlow: '#67e8f9', wraps: '#06b6d4', boots: '#0f172a',
+        outfit: 'vest', aura: '#22d3ee'
+      },
+      {
+        id: 3, name: 'PRIYA', title: 'Shadow Lotus', gender: 'F', build: 0.87, height: 0.95,
+        hp: 1000, atk: 85, spd: 91, def: 82,
+        stance: 'wingchun', style: 'Shadow Wing Chun',
+        specialName: 'Lotus Palm Thrust', ultimateName: 'Eclipse Barrage',
+        skin: '#dca884', skinDark: '#a67554', skinLight: '#f4c8a9',
+        hair: '#12101a', hairHi: '#6b21a8', hairStyle: 'long',
+        eye: '#c084fc', primary: '#581c87', primaryHi: '#9333ea', secondary: '#13111c',
+        accent: '#e11d48', accentGlow: '#d8b4fe', wraps: '#be123c', boots: '#181424',
+        outfit: 'tunic', aura: '#a855f7'
+      },
+      {
+        id: 4, name: 'RIDDHI', title: 'Crimson Valkyrie', gender: 'F', build: 0.9, height: 0.97,
+        hp: 1030, atk: 89, spd: 86, def: 84,
+        stance: 'muaythai', style: 'Street Muay Thai',
+        specialName: 'Valkyrie Knee Drive', ultimateName: 'Phoenix Rising',
+        skin: '#d8a17d', skinDark: '#a36e4d', skinLight: '#f2c3a3',
+        hair: '#241412', hairHi: '#7f1d1d', hairStyle: 'layered',
+        eye: '#fb7185', primary: '#7f1d1d', primaryHi: '#be123c', secondary: '#f1f5f9',
+        accent: '#fb923c', accentGlow: '#fda4af', wraps: '#1c1917', boots: '#271718',
+        outfit: 'cropped', aura: '#f43f5e'
+      },
+      {
+        id: 5, name: 'ANNANYA', title: 'Frost Viper', gender: 'F', build: 0.88, height: 0.96,
+        hp: 990, atk: 83, spd: 93, def: 80,
+        stance: 'kickbox', style: 'Glacier Kickboxing',
+        specialName: 'Glacier Spin Kick', ultimateName: 'Absolute Zero Combo',
+        skin: '#e0ae8b', skinDark: '#ad7c5b', skinLight: '#f6cfb2',
+        hair: '#18202c', hairHi: '#7dd3fc', hairStyle: 'braid',
+        eye: '#38bdf8', primary: '#0284c7', primaryHi: '#7dd3fc', secondary: '#e2e8f0',
+        accent: '#38bdf8', accentGlow: '#bae6fd', wraps: '#0ea5e9', boots: '#1e293b',
+        outfit: 'hoodie', aura: '#38bdf8'
+      },
+      {
+        id: 6, name: 'KUMKUM', title: 'Solar Fury', gender: 'F', build: 0.89, height: 0.95,
+        hp: 1010, atk: 88, spd: 89, def: 81,
+        stance: 'karate', style: 'Solar Shotokan Karate',
+        specialName: 'Solar Flare Upper', ultimateName: 'Supernova Finisher',
+        skin: '#d49d76', skinDark: '#9d6946', skinLight: '#efc09d',
+        hair: '#1d1410', hairHi: '#78350f', hairStyle: 'bun',
+        eye: '#fbbf24', primary: '#d97706', primaryHi: '#fb923c', secondary: '#18181b',
+        accent: '#facc15', accentGlow: '#fde68a', wraps: '#f59e0b', boots: '#1c1917',
+        outfit: 'gi', aura: '#f97316'
+      },
+      {
+        id: 7, name: 'SUMIT', title: 'Steel Titan', gender: 'M', build: 1.15, height: 1.07,
+        hp: 1220, atk: 94, spd: 76, def: 92,
+        stance: 'titan', style: 'Heavy Tactical Brawler',
+        specialName: 'Titan Shoulder Ram', ultimateName: 'Earthshaker Slam',
+        skin: '#c68c65', skinDark: '#8e5b3a', skinLight: '#e0ad88',
+        hair: '#171916', hairHi: '#44493f', hairStyle: 'buzz',
+        eye: '#a3e635', primary: '#3f4f32', primaryHi: '#657a52', secondary: '#1c2026',
+        accent: '#f59e0b', accentGlow: '#bef264', wraps: '#27272a', boots: '#141714',
+        outfit: 'tactical', aura: '#84cc16', scar: true
+      },
+      {
+        id: 8, name: 'ALKA', title: 'Emerald Fang', gender: 'F', build: 0.88, height: 0.96,
+        hp: 1000, atk: 87, spd: 92, def: 83,
+        stance: 'jkd', style: 'Jeet Kune Do',
+        specialName: 'Viper Rapid Strikes', ultimateName: 'Jade Tempest',
+        skin: '#dba783', skinDark: '#a47352', skinLight: '#f3c8a7',
+        hair: '#111817', hairHi: '#10b981', hairStyle: 'bob',
+        eye: '#34d399', primary: '#047857', primaryHi: '#10b981', secondary: '#111827',
+        accent: '#34d399', accentGlow: '#6ee7b7', wraps: '#059669', boots: '#0f172a',
+        outfit: 'suit', aura: '#10b981'
+      },
+      {
+        id: 9, name: 'NATIK', title: 'Phantom Strike', gender: 'M', build: 0.97, height: 1.0,
+        hp: 1020, atk: 88, spd: 94, def: 79,
+        stance: 'street', style: 'Phantom Street-Arts',
+        specialName: 'Phantom Dash Kick', ultimateName: 'Midnight Cross Slash',
+        skin: '#d29a73', skinDark: '#9c6844', skinLight: '#ecbe9b',
+        hair: '#0f172a', hairHi: '#334155', hairStyle: 'swept',
+        eye: '#f43f5e', primary: '#1e293b', primaryHi: '#334155', secondary: '#090d16',
+        accent: '#f43f5e', accentGlow: '#fb7185', wraps: '#e11d48', boots: '#111827',
+        outfit: 'collar', aura: '#f43f5e'
+      }
+    ];
+
+    // ---------------- 3. COMBAT MOVE DEFINITIONS (FRAME DATA) ----------------
+    const MOVES = {
+      punch1: {
+        name: 'Jab', startup: 4, active: 5, recovery: 9, dmg: 44, hitstun: 15, blockstun: 9,
+        kbX: 190, kbY: 0, rangeX: 112, rangeY: 115, height: 'mid', heavy: false, meter: 8,
+        pose: 'punch1', trailBone: 'fHand', cancelTo: ['punch2', 'kick1', 'special']
+      },
+      punch2: {
+        name: 'Cross', startup: 5, active: 5, recovery: 11, dmg: 58, hitstun: 18, blockstun: 11,
+        kbX: 250, kbY: 0, rangeX: 122, rangeY: 115, height: 'mid', heavy: false, meter: 10,
+        pose: 'punch2', trailBone: 'bHand', cancelTo: ['kick1', 'heavyKick', 'special']
+      },
+      heavyPunch: {
+        name: 'Heavy Punch', startup: 9, active: 6, recovery: 16, dmg: 96, hitstun: 24, blockstun: 14,
+        kbX: 430, kbY: -220, rangeX: 128, rangeY: 120, height: 'high', heavy: true, meter: 14,
+        pose: 'heavyPunch', trailBone: 'fHand', cancelTo: ['special']
+      },
+      crouchUpper: {
+        name: 'Rising Uppercut', startup: 7, active: 6, recovery: 15, dmg: 88, hitstun: 26, blockstun: 13,
+        kbX: 220, kbY: -560, rangeX: 104, rangeY: 140, height: 'mid', heavy: true, launch: true, meter: 14,
+        pose: 'crouchUpper', trailBone: 'fHand', cancelTo: ['special']
+      },
+      kick1: {
+        name: 'Snap Kick', startup: 6, active: 5, recovery: 11, dmg: 56, hitstun: 17, blockstun: 10,
+        kbX: 260, kbY: 0, rangeX: 130, rangeY: 96, height: 'mid', heavy: false, meter: 9,
+        pose: 'kick1', trailBone: 'fFoot', cancelTo: ['heavyKick', 'special']
+      },
+      heavyKick: {
+        name: 'Roundhouse Kick', startup: 10, active: 6, recovery: 17, dmg: 105, hitstun: 26, blockstun: 15,
+        kbX: 480, kbY: -280, rangeX: 142, rangeY: 116, height: 'high', heavy: true, knockdown: true, meter: 15,
+        pose: 'heavyKick', trailBone: 'bFoot', cancelTo: []
+      },
+      lowSweep: {
+        name: 'Low Sweep', startup: 8, active: 6, recovery: 16, dmg: 76, hitstun: 24, blockstun: 12,
+        kbX: 240, kbY: -310, rangeX: 136, rangeY: 42, height: 'low', heavy: true, knockdown: true, meter: 12,
+        pose: 'lowSweep', trailBone: 'fFoot', cancelTo: []
+      },
+      special: {
+        name: 'Special Attack', startup: 8, active: 9, recovery: 18, dmg: 138, hitstun: 28, blockstun: 16,
+        kbX: 540, kbY: -380, rangeX: 165, rangeY: 118, height: 'mid', heavy: true, knockdown: true,
+        cost: 35, lunge: 540, pose: 'special', trailBone: 'fHand', cancelTo: []
+      },
+      ultimate: {
+        name: 'ULTIMATE', startup: 12, active: 14, recovery: 22, dmg: 265, hitstun: 36, blockstun: 20,
+        kbX: 680, kbY: -540, rangeX: 215, rangeY: 126, height: 'mid', heavy: true, knockdown: true,
+        cost: 100, lunge: 620, pose: 'ultimate', trailBone: 'fHand', isUltimate: true, cancelTo: []
+      }
+    };
+
+    // ---------------- 4. ANATOMICAL 16-BONE SKELETAL POSE SYSTEM ----------------
+    // Joint angles in radians relative to parent/vertical (facing right = +1)
+    const POSES = {
+      idle_base: {
+        pelvisY: 0, torsoLean: 0.1, headTilt: -0.04,
+        bThigh: -0.34, bShin: 0.56, fThigh: 0.36, fShin: 0.28,
+        bUpper: -0.58, bFore: -1.42, fUpper: 0.32, fFore: -1.55
+      },
+      walk_a: {
+        pelvisY: 4, torsoLean: 0.14, headTilt: -0.05,
+        bThigh: -0.52, bShin: 0.62, fThigh: 0.54, fShin: 0.18,
+        bUpper: -0.35, bFore: -1.4, fUpper: 0.48, fFore: -1.5
+      },
+      walk_b: {
+        pelvisY: 0, torsoLean: 0.11, headTilt: -0.04,
+        bThigh: 0.16, bShin: 0.26, fThigh: -0.22, fShin: 0.52,
+        bUpper: -0.62, bFore: -1.45, fUpper: 0.24, fFore: -1.52
+      },
+      crouch: {
+        pelvisY: 46, torsoLean: 0.32, headTilt: -0.18,
+        bThigh: -0.92, bShin: 1.56, fThigh: 0.78, fShin: 0.96,
+        bUpper: -0.38, bFore: -1.48, fUpper: 0.45, fFore: -1.55
+      },
+      jump: {
+        pelvisY: -8, torsoLean: 0.18, headTilt: 0.05,
+        bThigh: -0.62, bShin: 1.25, fThigh: 0.85, fShin: 0.95,
+        bUpper: -0.95, bFore: -1.1, fUpper: 0.72, fFore: -1.3
+      },
+      block: {
+        pelvisY: 10, torsoLean: -0.08, headTilt: 0.08,
+        bThigh: -0.45, bShin: 0.68, fThigh: 0.44, fShin: 0.34,
+        bUpper: 0.62, bFore: -2.05, fUpper: 0.84, fFore: -2.18
+      },
+      punch1: {
+        pelvisY: 4, torsoLean: 0.22, headTilt: -0.1,
+        bThigh: -0.46, bShin: 0.64, fThigh: 0.48, fShin: 0.28,
+        bUpper: -0.78, bFore: -1.65, fUpper: 1.48, fFore: -0.08
+      },
+      punch2: {
+        pelvisY: 6, torsoLean: 0.34, headTilt: -0.14,
+        bThigh: -0.58, bShin: 0.72, fThigh: 0.56, fShin: 0.36,
+        bUpper: 1.52, bFore: -0.06, fUpper: -0.55, fFore: -1.65
+      },
+      heavyPunch: {
+        pelvisY: 8, torsoLean: 0.44, headTilt: -0.18,
+        bThigh: -0.68, bShin: 0.78, fThigh: 0.66, fShin: 0.42,
+        bUpper: -0.95, bFore: -1.45, fUpper: 1.62, fFore: -0.12
+      },
+      crouchUpper: {
+        pelvisY: 16, torsoLean: -0.16, headTilt: -0.22,
+        bThigh: -0.54, bShin: 0.92, fThigh: 0.52, fShin: 0.58,
+        bUpper: -0.72, bFore: -1.55, fUpper: 2.38, fFore: -0.42
+      },
+      kick1: {
+        pelvisY: 2, torsoLean: -0.22, headTilt: 0.14,
+        bThigh: -0.12, bShin: 0.22, fThigh: 1.55, fShin: 0.08,
+        bUpper: -0.75, bFore: -1.25, fUpper: -0.45, fFore: -1.35
+      },
+      heavyKick: {
+        pelvisY: -4, torsoLean: -0.42, headTilt: 0.26,
+        bThigh: 1.92, bShin: 0.06, fThigh: -0.1, fShin: 0.18,
+        bUpper: -0.92, bFore: -0.9, fUpper: 0.58, fFore: -1.2
+      },
+      lowSweep: {
+        pelvisY: 54, torsoLean: -0.48, headTilt: 0.25,
+        bThigh: -1.1, bShin: 1.85, fThigh: 1.48, fShin: 0.1,
+        bUpper: -0.82, bFore: -0.6, fUpper: -0.45, fFore: -0.95
+      },
+      special: {
+        pelvisY: -6, torsoLean: 0.28, headTilt: -0.16,
+        bThigh: -0.65, bShin: 0.85, fThigh: 0.74, fShin: 0.36,
+        bUpper: -1.05, bFore: -1.2, fUpper: 2.18, fFore: -0.2
+      },
+      ultimate: {
+        pelvisY: -12, torsoLean: 0.38, headTilt: -0.18,
+        bThigh: -0.78, bShin: 0.96, fThigh: 0.88, fShin: 0.32,
+        bUpper: 1.85, bFore: -0.15, fUpper: 2.15, fFore: -0.18
+      },
+      hit: {
+        pelvisY: 6, torsoLean: -0.36, headTilt: -0.32,
+        bThigh: -0.36, bShin: 0.52, fThigh: 0.24, fShin: 0.38,
+        bUpper: -1.15, bFore: -0.65, fUpper: -0.78, fFore: -0.75
+      },
+      knockdown: {
+        pelvisY: 82, torsoLean: -1.46, headTilt: -0.2,
+        bThigh: -1.38, bShin: 0.28, fThigh: -1.12, fShin: 0.42,
+        bUpper: -1.9, bFore: -0.4, fUpper: -1.35, fFore: -0.55
+      },
+      victory: {
+        pelvisY: -2, torsoLean: -0.06, headTilt: -0.08,
+        bThigh: -0.24, bShin: 0.28, fThigh: 0.28, fShin: 0.14,
+        bUpper: -0.45, bFore: -1.2, fUpper: 2.58, fFore: -0.32
+      }
+    };
+
+    function getStancePose(stance, t) {
+      const breath = Math.sin(t * 4.2);
+      const p = { ...POSES.idle_base };
+      p.pelvisY += breath * 2.8;
+      p.fUpper += breath * 0.05;
+      p.bUpper -= breath * 0.04;
+      if (stance === 'mishima') {
+        p.pelvisY += 6; p.torsoLean = 0.18; p.fThigh = 0.48; p.bThigh = -0.48; p.fUpper = 0.58; p.fFore = -1.68; p.bUpper = -0.72; p.bFore = -1.55;
+      } else if (stance === 'boxing') {
+        p.torsoLean = 0.15; p.fUpper = 0.52; p.fFore = -1.98; p.bUpper = 0.22; p.bFore = -2.02;
+      } else if (stance === 'tkd') {
+        p.torsoLean = -0.04; p.fThigh = 0.46; p.bThigh = -0.42; p.fUpper = 0.12; p.fFore = -1.25; p.bUpper = -0.48; p.bFore = -1.1;
+      } else if (stance === 'wingchun') {
+        p.torsoLean = 0.02; p.fUpper = 0.68; p.fFore = -0.95; p.bUpper = 0.24; p.bFore = -1.55;
+      } else if (stance === 'muaythai') {
+        p.torsoLean = 0.06; p.fUpper = 0.72; p.fFore = -1.92; p.bUpper = 0.36; p.bFore = -1.85; p.fThigh = 0.28;
+      } else if (stance === 'titan') {
+        p.pelvisY += 4; p.torsoLean = 0.2; p.fUpper = 0.38; p.fFore = -1.35; p.bUpper = -0.65; p.bFore = -1.28;
+      } else if (stance === 'jkd') {
+        p.torsoLean = 0.12; p.fUpper = 0.78; p.fFore = -1.18; p.bUpper = -0.44; p.bFore = -1.62;
+      }
+      return p;
+    }
+
+    function lerpPose(a, b, t) {
+      const out = {};
+      for (const k in a) out[k] = a[k] + (b[k] - a[k]) * t;
+      return out;
+    }
+
+    // ---------------- 5. ANATOMICAL DRAWING ENGINE (NO STICK FIGURES!) ----------------
+    function drawTaperedSegment(ctx, x1, y1, x2, y2, r1, r2, colDark, colMid, colLight, bulge = 1.12) {
+      const dx = x2 - x1, dy = y2 - y1;
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = -dy / len, ny = dx / len;
+      const mx = (x1 + x2) * 0.5, my = (y1 + y2) * 0.5;
+      const rm = ((r1 + r2) * 0.5) * bulge;
+
+      const grad = ctx.createLinearGradient(mx - nx * rm, my - ny * rm, mx + nx * rm, my + ny * rm);
+      grad.addColorStop(0, colDark);
+      grad.addColorStop(0.55, colMid);
+      grad.addColorStop(1, colLight);
+
+      ctx.beginPath();
+      ctx.moveTo(x1 + nx * r1, y1 + ny * r1);
+      ctx.quadraticCurveTo(mx + nx * rm, my + ny * rm, x2 + nx * r2, y2 + ny * r2);
+      ctx.arc(x2, y2, r2, Math.atan2(ny, nx), Math.atan2(-ny, -nx), false);
+      ctx.quadraticCurveTo(mx - nx * rm * 0.92, my - ny * rm * 0.92, x1 - nx * r1, y1 - ny * r1);
+      ctx.arc(x1, y1, r1, Math.atan2(-ny, -nx), Math.atan2(ny, nx), false);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.48)';
+      ctx.lineWidth = 1.15;
+      ctx.stroke();
+    }
+
+    function drawDetailedHead(ctx, hx, hy, headR, def, tilt, isPortrait = false) {
+      ctx.save();
+      ctx.translate(hx, hy);
+      ctx.rotate(tilt);
+
+      // Sculpted jawline & cranium (3/4 heroic fighting profile)
+      const faceGrad = ctx.createLinearGradient(-headR, -headR, headR, headR * 0.7);
+      faceGrad.addColorStop(0, def.skinDark);
+      faceGrad.addColorStop(0.55, def.skin);
+      faceGrad.addColorStop(1, def.skinLight);
+
+      ctx.beginPath();
+      ctx.moveTo(-headR * 0.78, -headR * 0.25);
+      ctx.quadraticCurveTo(-headR * 0.85, -headR * 1.05, 0, -headR * 1.05);
+      ctx.quadraticCurveTo(headR * 0.88, -headR * 1.0, headR * 0.86, -headR * 0.15);
+      ctx.lineTo(headR * 0.84, headR * 0.34); // cheekbone
+      ctx.quadraticCurveTo(headR * 0.78, headR * 0.86, headR * 0.28, headR * 1.04); // chin
+      ctx.quadraticCurveTo(-headR * 0.42, headR * 0.92, -headR * 0.74, headR * 0.36); // jaw
+      ctx.closePath();
+      ctx.fillStyle = faceGrad;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(15,10,8,0.55)';
+      ctx.lineWidth = isPortrait ? 1.8 : 1.1;
+      ctx.stroke();
+
+      // Cheekbone & under-jaw shadow
+      ctx.fillStyle = 'rgba(30, 12, 6, 0.18)';
+      ctx.beginPath();
+      ctx.moveTo(-headR * 0.68, headR * 0.28);
+      ctx.quadraticCurveTo(0, headR * 0.78, headR * 0.56, headR * 0.54);
+      ctx.quadraticCurveTo(headR * 0.22, headR * 1.0, -headR * 0.65, headR * 0.45);
+      ctx.fill();
+
+      // Ear
+      ctx.fillStyle = def.skinDark;
+      ctx.beginPath();
+      ctx.ellipse(-headR * 0.48, headR * 0.08, headR * 0.16, headR * 0.26, -0.15, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Brow ridge & fierce eyes
+      ctx.strokeStyle = def.hair;
+      ctx.lineWidth = isPortrait ? 2.8 : 1.6;
+      ctx.beginPath();
+      ctx.moveTo(headR * 0.08, -headR * 0.24);
+      ctx.lineTo(headR * 0.64, -headR * 0.14);
+      ctx.stroke();
+
+      // Eye sclera + colored iris + highlight
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.ellipse(headR * 0.38, -headR * 0.04, headR * 0.2, headR * 0.095, -0.08, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = def.eye;
+      ctx.beginPath();
+      ctx.arc(headR * 0.44, -headR * 0.04, headR * 0.075, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(headR * 0.47, -headR * 0.06, headR * 0.03, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Nose bridge shadow & determined mouth
+      ctx.strokeStyle = 'rgba(65,30,18,0.55)';
+      ctx.lineWidth = isPortrait ? 2.0 : 1.1;
+      ctx.beginPath();
+      ctx.moveTo(headR * 0.66, -headR * 0.08);
+      ctx.lineTo(headR * 0.76, headR * 0.22);
+      ctx.lineTo(headR * 0.62, headR * 0.26);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(70,28,22,0.75)';
+      ctx.beginPath();
+      ctx.moveTo(headR * 0.28, headR * 0.56);
+      ctx.quadraticCurveTo(headR * 0.52, headR * 0.52, headR * 0.66, headR * 0.55);
+      ctx.stroke();
+
+      if (def.scar) {
+        ctx.strokeStyle = 'rgba(180, 70, 60, 0.8)';
+        ctx.lineWidth = isPortrait ? 2.4 : 1.4;
+        ctx.beginPath();
+        ctx.moveTo(headR * 0.32, -headR * 0.42);
+        ctx.lineTo(headR * 0.44, headR * 0.14);
+        ctx.stroke();
+      }
+
+      // Detailed Layered Hairstyles
+      const hairGrad = ctx.createLinearGradient(-headR, -headR * 1.4, headR, headR * 0.2);
+      hairGrad.addColorStop(0, def.hair);
+      hairGrad.addColorStop(0.55, def.hairHi);
+      hairGrad.addColorStop(1, def.hair);
+      ctx.fillStyle = hairGrad;
+
+      const hs = def.hairStyle;
+      if (hs === 'mishima') {
+        // Dramatic swept-up Mishima/Harshat spiked hair
+        ctx.beginPath();
+        ctx.moveTo(-headR * 0.95, headR * 0.15);
+        ctx.lineTo(-headR * 1.25, -headR * 0.55);
+        ctx.lineTo(-headR * 0.85, -headR * 0.68);
+        ctx.lineTo(-headR * 1.08, -headR * 1.25);
+        ctx.lineTo(-headR * 0.35, -headR * 0.98);
+        ctx.lineTo(-headR * 0.12, -headR * 1.56);
+        ctx.lineTo(headR * 0.32, -headR * 1.05);
+        ctx.lineTo(headR * 0.72, -headR * 1.38);
+        ctx.lineTo(headR * 0.86, -headR * 0.62);
+        ctx.lineTo(headR * 0.48, -headR * 0.42);
+        ctx.quadraticCurveTo(-headR * 0.1, -headR * 0.58, -headR * 0.62, headR * 0.12);
+        ctx.closePath();
+        ctx.fill();
+      } else if (hs === 'undercut') {
+        ctx.beginPath();
+        ctx.moveTo(-headR * 0.82, -headR * 0.12);
+        ctx.quadraticCurveTo(-headR * 0.85, -headR * 1.25, headR * 0.25, -headR * 1.28);
+        ctx.lineTo(headR * 1.02, -headR * 0.78);
+        ctx.lineTo(headR * 0.64, -headR * 0.42);
+        ctx.quadraticCurveTo(-headR * 0.12, -headR * 0.6, -headR * 0.62, -headR * 0.05);
+        ctx.closePath();
+        ctx.fill();
+      } else if (hs === 'ponytail') {
+        ctx.beginPath();
+        ctx.arc(0, -headR * 0.28, headR * 0.92, Math.PI * 0.88, Math.PI * 2.02);
+        ctx.lineTo(headR * 0.58, -headR * 0.42);
+        ctx.quadraticCurveTo(-headR * 0.2, -headR * 0.58, -headR * 0.78, 0);
+        ctx.closePath();
+        ctx.fill();
+        // Flowing high ponytail
+        ctx.beginPath();
+        ctx.moveTo(-headR * 0.72, -headR * 0.78);
+        ctx.quadraticCurveTo(-headR * 1.65, -headR * 0.95, -headR * 1.55, headR * 0.72);
+        ctx.quadraticCurveTo(-headR * 1.12, headR * 0.1, -headR * 0.82, -headR * 0.48);
+        ctx.closePath();
+        ctx.fill();
+      } else if (hs === 'long') {
+        ctx.beginPath();
+        ctx.moveTo(-headR * 0.98, headR * 1.45);
+        ctx.quadraticCurveTo(-headR * 1.18, -headR * 1.18, 0, -headR * 1.14);
+        ctx.quadraticCurveTo(headR * 0.94, -headR * 1.05, headR * 0.84, -headR * 0.42);
+        ctx.quadraticCurveTo(headR * 0.12, -headR * 0.58, -headR * 0.35, headR * 0.25);
+        ctx.lineTo(-headR * 0.45, headR * 1.38);
+        ctx.closePath();
+        ctx.fill();
+      } else if (hs === 'layered' || hs === 'bob') {
+        const drop = hs === 'layered' ? headR * 0.92 : headR * 0.55;
+        ctx.beginPath();
+        ctx.moveTo(-headR * 0.95, drop);
+        ctx.quadraticCurveTo(-headR * 1.08, -headR * 1.15, 0, -headR * 1.12);
+        ctx.quadraticCurveTo(headR * 0.96, -headR * 1.02, headR * 0.82, -headR * 0.38);
+        ctx.quadraticCurveTo(headR * 0.18, -headR * 0.56, -headR * 0.36, drop * 0.65);
+        ctx.closePath();
+        ctx.fill();
+      } else if (hs === 'braid') {
+        ctx.beginPath();
+        ctx.arc(0, -headR * 0.25, headR * 0.94, Math.PI * 0.85, Math.PI * 2.02);
+        ctx.lineTo(headR * 0.52, -headR * 0.42);
+        ctx.quadraticCurveTo(-headR * 0.25, -headR * 0.52, -headR * 0.78, headR * 0.1);
+        ctx.closePath();
+        ctx.fill();
+        for (let b = 0; b < 5; b++) {
+          ctx.beginPath();
+          ctx.ellipse(-headR * (0.9 + b * 0.08), headR * (0.12 + b * 0.28), headR * 0.2, headR * 0.16, 0.3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (hs === 'bun') {
+        ctx.beginPath();
+        ctx.arc(-headR * 0.52, -headR * 1.12, headR * 0.44, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(0, -headR * 0.26, headR * 0.92, Math.PI * 0.88, Math.PI * 2.02);
+        ctx.lineTo(headR * 0.55, -headR * 0.42);
+        ctx.quadraticCurveTo(-headR * 0.2, -headR * 0.52, -headR * 0.76, headR * 0.05);
+        ctx.closePath();
+        ctx.fill();
+      } else if (hs === 'buzz') {
+        ctx.beginPath();
+        ctx.arc(0, -headR * 0.24, headR * 0.88, Math.PI * 0.95, Math.PI * 1.98);
+        ctx.lineTo(headR * 0.58, -headR * 0.48);
+        ctx.quadraticCurveTo(-headR * 0.2, -headR * 0.65, -headR * 0.76, -headR * 0.12);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        // swept
+        ctx.beginPath();
+        ctx.moveTo(-headR * 0.95, headR * 0.08);
+        ctx.quadraticCurveTo(-headR * 1.12, -headR * 1.18, headR * 0.15, -headR * 1.25);
+        ctx.lineTo(headR * 0.96, -headR * 0.86);
+        ctx.lineTo(headR * 0.58, -headR * 0.42);
+        ctx.quadraticCurveTo(-headR * 0.18, -headR * 0.58, -headR * 0.7, headR * 0.08);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Specular hair sheen
+      ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+      ctx.lineWidth = isPortrait ? 2.5 : 1.3;
+      ctx.beginPath();
+      ctx.arc(0, -headR * 0.48, headR * 0.64, Math.PI * 1.15, Math.PI * 1.65);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // Computes 16-bone world coordinates for a fighter & draws full detailed martial artist
+    function drawFighterBody(ctx, x, y, facing, def, pose, scale = 1, stateInfo = {}) {
+      const s = scale * def.height;
+      const b = def.build;
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(facing, 1);
+
+      // Subtle Sovereign Golden Aura for Harshat (or full-meter / ultimate glow)
+      if (def.isHarshat || stateInfo.ultimateActive || stateInfo.meterFull) {
+        const auraCol = def.isHarshat ? '#facc15' : def.aura;
+        const pulse = 0.24 + Math.sin(performance.now() * 0.008) * 0.1;
+        const rg = ctx.createRadialGradient(0, -96 * s, 10, 0, -96 * s, 95 * s);
+        rg.addColorStop(0, auraCol + '55');
+        rg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.arc(0, -96 * s, 95 * s, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Anatomical bone lengths (8-head proportions ~178px at scale 1.0)
+      const thighLen = 44 * s, shinLen = 44 * s;
+      const torsoLen = 50 * s, headR = 13.8 * s;
+      const upperArmLen = 31 * s, foreArmLen = 29 * s;
+
+      const pelvisX = 0;
+      const pelvisY = -(thighLen + shinLen) + pose.pelvisY * s;
+
+      const shoulderX = pelvisX + Math.sin(pose.torsoLean) * torsoLen;
+      const shoulderY = pelvisY - Math.cos(pose.torsoLean) * torsoLen;
+
+      const headX = shoulderX + Math.sin(pose.torsoLean * 0.7) * (headR * 1.45);
+      const headY = shoulderY - Math.cos(pose.torsoLean * 0.7) * (headR * 1.45);
+
+      const limbPoint = (ox, oy, ang, len) => ({ x: ox + Math.sin(ang) * len, y: oy + Math.cos(ang) * len });
+
+      // Back Leg
+      const bKnee = limbPoint(pelvisX - 4 * s, pelvisY + 2 * s, pose.bThigh, thighLen);
+      const bFoot = limbPoint(bKnee.x, bKnee.y, pose.bThigh - pose.bShin, shinLen);
+      // Front Leg
+      const fKnee = limbPoint(pelvisX + 4 * s, pelvisY + 2 * s, pose.fThigh, thighLen);
+      const fFoot = limbPoint(fKnee.x, fKnee.y, pose.fThigh - pose.fShin, shinLen);
+
+      // Back Arm
+      const bShX = shoulderX - 5 * s, bShY = shoulderY + 4 * s;
+      const bElbow = limbPoint(bShX, bShY, pose.bUpper, upperArmLen);
+      const bHand = limbPoint(bElbow.x, bElbow.y, pose.bUpper + pose.bFore, foreArmLen);
+      // Front Arm
+      const fShX = shoulderX + 6 * s, fShY = shoulderY + 5 * s;
+      const fElbow = limbPoint(fShX, fShY, pose.fUpper, upperArmLen);
+      const fHand = limbPoint(fElbow.x, fElbow.y, pose.fUpper + pose.fFore, foreArmLen);
+
+      const pantDark = '#0b0f17', pantMid = def.secondary, pantHi = '#334155';
+      const sleeveDark = def.primary, sleeveMid = def.primaryHi;
+      const bareArms = def.outfit === 'vest' || def.outfit === 'tactical' || def.outfit === 'gi';
+
+      // --- 1. BACK ARM ---
+      drawTaperedSegment(ctx, bShX, bShY, bElbow.x, bElbow.y, 7.8 * s * b, 6.2 * s * b,
+        bareArms ? def.skinDark : '#0b0e16', bareArms ? def.skin : sleeveDark, bareArms ? def.skinLight : sleeveMid);
+      drawTaperedSegment(ctx, bElbow.x, bElbow.y, bHand.x, bHand.y, 6.0 * s * b, 4.6 * s * b,
+        def.skinDark, def.skin, def.skinLight);
+      // Hand wrap / glove
+      ctx.fillStyle = def.wraps;
+      ctx.beginPath(); ctx.arc(bHand.x, bHand.y, 5.8 * s * b, 0, Math.PI * 2); ctx.fill();
+
+      // --- 2. BACK LEG ---
+      drawTaperedSegment(ctx, pelvisX - 4 * s, pelvisY + 2 * s, bKnee.x, bKnee.y, 10.8 * s * b, 7.6 * s * b, pantDark, pantMid, pantHi);
+      drawTaperedSegment(ctx, bKnee.x, bKnee.y, bFoot.x, bFoot.y, 7.5 * s * b, 5.2 * s * b, pantDark, pantMid, pantHi);
+      // Combat Boot
+      ctx.fillStyle = def.boots;
+      ctx.beginPath();
+      ctx.ellipse(bFoot.x + 5 * s, bFoot.y + 2 * s, 10.5 * s, 5.0 * s, 0.08, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = def.accent; ctx.lineWidth = 1.2; ctx.stroke();
+
+      // --- 3. HARSHAT OVERCOAT / PRIYA SASH BACK TAIL ---
+      if (def.outfit === 'overcoat' || def.outfit === 'tunic') {
+        const sway = Math.sin(performance.now() * 0.006) * 6 * s - (stateInfo.vx || 0) * 0.03;
+        ctx.fillStyle = def.primary;
+        ctx.beginPath();
+        ctx.moveTo(pelvisX - 10 * s * b, pelvisY - 4 * s);
+        ctx.quadraticCurveTo(pelvisX - 24 * s + sway, pelvisY + 26 * s, pelvisX - 20 * s + sway * 1.4, pelvisY + 54 * s);
+        ctx.lineTo(pelvisX + 4 * s + sway * 0.5, pelvisY + 48 * s);
+        ctx.lineTo(pelvisX + 8 * s * b, pelvisY - 2 * s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = def.accent; ctx.lineWidth = 1.8; ctx.stroke();
+      }
+
+      // --- 4. ATHLETIC TORSO ---
+      const shW = (def.gender === 'M' ? 16.5 : 13.2) * s * b;
+      const waistW = (def.gender === 'M' ? 11.4 : 9.4) * s * b;
+      const hipW = (def.gender === 'M' ? 12.2 : 12.6) * s * b;
+
+      const tGrad = ctx.createLinearGradient(shoulderX - shW, shoulderY, shoulderX + shW, pelvisY);
+      tGrad.addColorStop(0, '#090c14');
+      tGrad.addColorStop(0.5, def.primary);
+      tGrad.addColorStop(1, def.primaryHi);
+
+      ctx.beginPath();
+      ctx.moveTo(shoulderX - shW, shoulderY + 3 * s);
+      ctx.lineTo(shoulderX + shW, shoulderY + 3 * s);
+      ctx.quadraticCurveTo(pelvisX + waistW * 1.15, (shoulderY + pelvisY) * 0.55, pelvisX + hipW, pelvisY + 6 * s);
+      ctx.lineTo(pelvisX - hipW, pelvisY + 6 * s);
+      ctx.quadraticCurveTo(pelvisX - waistW * 1.15, (shoulderY + pelvisY) * 0.55, shoulderX - shW, shoulderY + 3 * s);
+      ctx.closePath();
+      ctx.fillStyle = tGrad;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = 1.4; ctx.stroke();
+
+      // Jacket lapel / V-trim / Martial belt
+      ctx.strokeStyle = def.accent;
+      ctx.lineWidth = 2.4 * s;
+      ctx.beginPath();
+      ctx.moveTo(shoulderX - 5 * s, shoulderY + 3 * s);
+      ctx.lineTo(shoulderX + 3 * s, (shoulderY + pelvisY) * 0.54);
+      ctx.lineTo(shoulderX + 7 * s, shoulderY + 3 * s);
+      ctx.stroke();
+
+      // Belt / Sash around waist
+      ctx.fillStyle = def.accent;
+      ctx.fillRect(pelvisX - hipW, pelvisY - 3 * s, hipW * 2, 5.5 * s);
+
+      // Neck
+      drawTaperedSegment(ctx, shoulderX, shoulderY + 2 * s, headX, headY + headR * 0.72, 6.2 * s, 5.4 * s, def.skinDark, def.skin, def.skinLight, 1.0);
+
+      // --- 5. DETAILED HEAD & FACE ---
+      drawDetailedHead(ctx, headX, headY, headR, def, pose.torsoLean * 0.35 + pose.headTilt, false);
+
+      // --- 6. FRONT LEG ---
+      drawTaperedSegment(ctx, pelvisX + 4 * s, pelvisY + 2 * s, fKnee.x, fKnee.y, 11.2 * s * b, 7.9 * s * b, pantDark, pantMid, pantHi);
+      drawTaperedSegment(ctx, fKnee.x, fKnee.y, fFoot.x, fFoot.y, 7.7 * s * b, 5.3 * s * b, pantDark, pantMid, pantHi);
+      ctx.fillStyle = def.boots;
+      ctx.beginPath();
+      ctx.ellipse(fFoot.x + 5.5 * s, fFoot.y + 2 * s, 11 * s, 5.2 * s, 0.06, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = def.accent; ctx.lineWidth = 1.4; ctx.stroke();
+
+      // --- 7. FRONT ARM ---
+      drawTaperedSegment(ctx, fShX, fShY, fElbow.x, fElbow.y, 8.2 * s * b, 6.5 * s * b,
+        bareArms ? def.skinDark : '#0b0e16', bareArms ? def.skin : sleeveDark, bareArms ? def.skinLight : sleeveMid);
+      drawTaperedSegment(ctx, fElbow.x, fElbow.y, fHand.x, fHand.y, 6.3 * s * b, 4.8 * s * b,
+        def.skinDark, def.skin, def.skinLight);
+      // Taped fist / fighting glove
+      ctx.fillStyle = def.wraps;
+      ctx.beginPath(); ctx.arc(fHand.x, fHand.y, 6.2 * s * b, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 1; ctx.stroke();
+
+      // Block energy guard shield visual
+      if (stateInfo.blocking) {
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.78)';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(fHand.x + 12 * s, fHand.y, 34 * s, -Math.PI * 0.42, Math.PI * 0.42);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+
+      // Return world-space strike anchors for motion trails & hit sparks
+      return {
+        fHand: { x: x + fHand.x * facing, y: y + fHand.y },
+        bHand: { x: x + bHand.x * facing, y: y + bHand.y },
+        fFoot: { x: x + fFoot.x * facing, y: y + fFoot.y },
+        bFoot: { x: x + bFoot.x * facing, y: y + bFoot.y },
+        head:  { x: x + headX * facing, y: y + headY }
+      };
+    }
+
+    // ---------------- 6. PRE-RENDERED FIGHTER PORTRAITS ----------------
+    const PORTRAITS = [];
+    function buildPortraits() {
+      for (const def of FIGHTERS) {
+        const c = document.createElement('canvas');
+        c.width = 160; c.height = 160;
+        const ctx = c.getContext('2d');
+
+        // Dramatic Tekken-3 style metallic spotlight background
+        const bg = ctx.createLinearGradient(0, 0, 160, 160);
+        bg.addColorStop(0, '#090d16');
+        bg.addColorStop(0.55, def.primary);
+        bg.addColorStop(1, '#04060b');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 160, 160);
+
+        const glow = ctx.createRadialGradient(95, 55, 8, 95, 55, 110);
+        glow.addColorStop(0, def.aura + '66');
+        glow.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, 160, 160);
+
+        // Shoulders & collar bust
+        ctx.fillStyle = def.primary;
+        ctx.beginPath();
+        ctx.moveTo(16, 160);
+        ctx.quadraticCurveTo(36, 112, 80, 112);
+        ctx.quadraticCurveTo(124, 112, 144, 160);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = def.accent;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(56, 115); ctx.lineTo(82, 152); ctx.lineTo(106, 115);
+        ctx.stroke();
+
+        // Neck
+        ctx.fillStyle = def.skinDark;
+        ctx.fillRect(66, 94, 28, 28);
+
+        // Detailed zoomed-in sculpted face
+        drawDetailedHead(ctx, 82, 72, 34, def, -0.04, true);
+
+        // Harshat subtle crown emblem corner glow
+        if (def.isHarshat) {
+          ctx.strokeStyle = '#facc15';
+          ctx.lineWidth = 4;
+          ctx.strokeRect(2, 2, 156, 156);
+        }
+        PORTRAITS.push(c);
+      }
+    }
+
+    // ---------------- 7. GAME & MATCH STATE ----------------
+    const state = {
+      screen: 'menu', // 'menu' | 'select' | 'match'
+      mode: 'ai', // 'ai' | 'pvp'
+      aiDiff: 1, // 0=Normal, 1=Hard, 2=Tekken Master
+      menuCursor: 0,
+      selectStep: 0, // 0 = Choose YOUR FIGHTER (P1), 1 = Choose YOUR OPPONENT (P2/AI)
+      p1Cursor: 1,
+      p2Cursor: 0,
+      p1Id: 1,
+      p2Id: 0,
+      harshatUnlocked: false,
+      pwOpen: false,
+
+      // Match state
+      paused: false,
+      pauseCursor: 0,
+      matchOver: false,
+      postCursor: 0,
+      round: 1,
+      roundTimer: 99,
+      roundTimerAcc: 0,
+      p1Wins: 0,
+      p2Wins: 0,
+      phase: 'intro', // 'intro' | 'fight' | 'ko' | 'round_end' | 'match_end'
+      phaseTimer: 0,
+      bannerText: '',
+      bannerSub: '',
+      hitstop: 0,
+      slowMo: 1.0,
+      shakeMag: 0,
+      ultFlash: 0,
+      ultBanner: '',
+      camX: 0,
+      camZoom: 1.0,
+      fighters: [],
+      particles: [],
+      trails: [],
+      popups: [],
+      embers: []
+    };
+
+    // Ambient floating embers for HRIT twilight arena
+    for (let i = 0; i < 48; i++) {
+      state.embers.push({
+        x: Math.random() * VIRTUAL_W,
+        y: Math.random() * VIRTUAL_H,
+        vx: -12 + Math.random() * 24,
+        vy: -14 - Math.random() * 26,
+        r: 1.2 + Math.random() * 2.2,
+        a: 0.25 + Math.random() * 0.55
+      });
+    }
+
+    // ---------------- 8. FIGHTER INSTANCE & COMBAT LOGIC ----------------
+    function createFighterEntity(charId, slot, startX) {
+      const def = FIGHTERS[charId];
+      return {
+        slot, // 0 = P1, 1 = P2
+        def,
+        x: startX, y: 0, vx: 0, vy: 0,
+        facing: slot === 0 ? 1 : -1,
+        hp: def.hp, maxHp: def.hp, redHp: def.hp,
+        meter: 20,
+        state: 'idle', // idle, walk, crouch, jump, block, attack, hit, knockdown, wakeup, ko, victory
+        stateFrame: 0,
+        animTime: 0,
+        currentMove: null,
+        moveFrame: 0,
+        moveHitDone: false,
+        queuedMove: null,
+        comboCount: 0,
+        comboTimer: 0,
+        invulnFrames: 0,
+        lastTapDir: 0,
+        lastTapTime: 0,
+        dashFrames: 0,
+        aiCooldown: 18,
+        aiGuardFrames: 0,
+        aiIntent: 'approach',
+        anchors: null
+      };
+    }
+
+    function startMatch() {
+      state.screen = 'match';
+      state.paused = false;
+      state.matchOver = false;
+      state.round = 1;
+      state.p1Wins = 0;
+      state.p2Wins = 0;
+      audio.startBGM('fight');
+      startRound();
+    }
+
+    function startRound() {
+      state.fighters = [
+        createFighterEntity(state.p1Id, 0, -230),
+        createFighterEntity(state.p2Id, 1, 230)
+      ];
+      state.roundTimer = 99;
+      state.roundTimerAcc = 0;
+      state.particles = [];
+      state.trails = [];
+      state.popups = [];
+      state.hitstop = 0;
+      state.slowMo = 1.0;
+      state.shakeMag = 0;
+      state.ultFlash = 0;
+      state.phase = 'intro';
+      state.phaseTimer = 1.9;
+      state.bannerText = `ROUND ${state.round}`;
+      state.bannerSub = 'GET READY FOR THE NEXT BATTLE';
+      audio.sfxAnnounce();
+    }
+
+    function tryStartMove(f, moveKey) {
+      const m = MOVES[moveKey];
+      if (!m) return false;
+      if (m.cost && f.meter < m.cost) return false;
+
+      // Cancel window during active/early recovery of a previous move
+      if (f.state === 'attack' && f.currentMove) {
+        const cm = MOVES[f.currentMove];
+        if (cm.cancelTo && cm.cancelTo.includes(moveKey) && f.moveFrame >= cm.startup + 2) {
+          f.queuedMove = moveKey;
+          return true;
+        }
+        return false;
+      }
+
+      if (!['idle', 'walk', 'crouch', 'jump'].includes(f.state)) return false;
+      executeMove(f, moveKey);
+      return true;
+    }
+
+    function executeMove(f, moveKey) {
+      const m = MOVES[moveKey];
+      if (m.cost) f.meter = Math.max(0, f.meter - m.cost);
+      f.state = 'attack';
+      f.currentMove = moveKey;
+      f.moveFrame = 0;
+      f.moveHitDone = false;
+      f.queuedMove = null;
+      if (m.lunge) f.vx = f.facing * m.lunge;
+      else if (f.y === 0) f.vx = f.facing * (m.heavy ? 180 : 90);
+
+      if (m.isUltimate) {
+        state.ultFlash = 0.72;
+        state.hitstop = 14;
+        state.ultBanner = `${f.def.name}: ${f.def.ultimateName.toUpperCase()}!`;
+        audio.sfxUltimate();
+        spawnBurst(f.x, -100, f.def.aura, 34, 520);
+      } else if (moveKey === 'special') {
+        audio.sfxSpecial();
+        spawnBurst(f.x + f.facing * 30, -95, f.def.aura, 18, 360);
+      } else {
+        audio.sfxWhoosh(m.heavy);
+      }
+    }
+
+    function spawnBurst(x, y, color, count = 14, speed = 340) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = (0.3 + Math.random() * 0.85) * speed;
+        state.particles.push({
+          x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 60,
+          life: 0.25 + Math.random() * 0.28, maxLife: 0.5,
+          size: 3 + Math.random() * 5.5, color, ring: false
+        });
+      }
+    }
+
+    function spawnShockwave(x, y, color, maxR = 95) {
+      state.particles.push({
+        x, y, vx: 0, vy: 0, life: 0.28, maxLife: 0.28,
+        size: 16, maxR, color, ring: true
+      });
+    }
+
+    function addPopup(x, y, text, color = '#fde047', size = 26) {
+      state.popups.push({ x, y, text, color, size, life: 0.95 });
+    }
+
+    function checkHit(attacker, defender) {
+      if (attacker.moveHitDone || defender.invulnFrames > 0 || defender.state === 'ko') return;
+      const m = MOVES[attacker.currentMove];
+      if (!m) return;
+      if (attacker.moveFrame < m.startup || attacker.moveFrame > m.startup + m.active) return;
+
+      const hitX = attacker.x + attacker.facing * (m.rangeX * 0.55);
+      const hitHalfW = m.rangeX * 0.55;
+      const distX = Math.abs(defender.x - hitX);
+      const distY = Math.abs((defender.y - 80) - (attacker.y - m.rangeY));
+
+      if (distX <= hitHalfW + 34 && distY <= 92) {
+        attacker.moveHitDone = true;
+
+        // Check block (must be blocking, and low sweep hits standing block unless crouching)
+        const isCrouch = defender.state === 'crouch' || (defender.state === 'block' && isDownHeld(defender.slot));
+        const blocked = defender.state === 'block' && !(m.height === 'low' && !isCrouch);
+
+        const impactX = (attacker.x + defender.x) * 0.5;
+        const impactY = defender.y - (m.height === 'low' ? 35 : 108);
+
+        if (blocked) {
+          const chip = Math.max(2, Math.round(m.dmg * 0.15 * (attacker.def.atk / defender.def.def)));
+          defender.hp = Math.max(1, defender.hp - chip);
+          defender.stateFrame = m.blockstun;
+          defender.vx = attacker.facing * m.kbX * 0.55;
+          attacker.meter = Math.min(100, attacker.meter + 5);
+          defender.meter = Math.min(100, defender.meter + 6);
+          state.hitstop = m.heavy ? 5 : 3;
+          state.shakeMag = m.heavy ? 7 : 3;
+          audio.sfxBlock();
+          spawnBurst(impactX, impactY, '#38bdf8', 12, 320);
+          spawnShockwave(impactX, impactY, '#38bdf8', 62);
+          addPopup(impactX, impactY - 30, 'GUARD', '#7dd3fc', 20);
+          return;
+        }
+
+        // Direct Hit!
+        const counter = defender.state === 'attack';
+        const atkScale = (attacker.def.atk / 85) / (defender.def.def / 85);
+        const comboScale = Math.max(0.55, 1 - attacker.comboCount * 0.08);
+        const dmg = Math.max(12, Math.round(m.dmg * atkScale * comboScale * (counter ? 1.18 : 1.0)));
+
+        defender.hp = Math.max(0, defender.hp - dmg);
+        attacker.comboCount++;
+        attacker.comboTimer = 1.1;
+        attacker.meter = Math.min(100, attacker.meter + (m.meter || 0));
+        defender.meter = Math.min(100, defender.meter + 10);
+
+        state.hitstop = m.isUltimate ? 12 : (m.heavy ? 7 : 4);
+        state.shakeMag = m.isUltimate ? 22 : (m.heavy ? 13 : 6);
+
+        if (m.heavy || m.isUltimate) audio.sfxHitHeavy();
+        else audio.sfxHitLight();
+
+        spawnBurst(impactX, impactY, m.isUltimate ? attacker.def.aura : (m.heavy ? '#facc15' : '#fb923c'), m.isUltimate ? 32 : (m.heavy ? 20 : 12), m.heavy ? 480 : 320);
+        spawnShockwave(impactX, impactY, m.isUltimate ? attacker.def.aura : '#fde047', m.isUltimate ? 150 : (m.heavy ? 105 : 64));
+
+        if (counter) addPopup(impactX, impactY - 56, 'COUNTER!', '#fb7185', 24);
+        if (attacker.comboCount >= 2) addPopup(impactX, impactY - 26, `${attacker.comboCount} HITS!`, '#fde047', 26);
+
+        if (defender.hp <= 0) {
+          // K.O.!
+          defender.state = 'ko';
+          defender.vx = attacker.facing * 520;
+          defender.vy = -460;
+          triggerRoundKO(attacker, defender);
+        } else if (m.knockdown || m.launch) {
+          defender.state = 'knockdown';
+          defender.stateFrame = 36;
+          defender.vx = attacker.facing * m.kbX;
+          defender.vy = m.kbY || -360;
+        } else {
+          defender.state = 'hit';
+          defender.stateFrame = m.hitstun;
+          defender.vx = attacker.facing * m.kbX;
+          if (m.kbY) defender.vy = m.kbY;
+        }
+      }
+    }
+
+    function triggerRoundKO(winner, loser) {
+      state.phase = 'ko';
+      state.phaseTimer = 2.6;
+      state.slowMo = 0.22;
+      state.shakeMag = 24;
+      audio.sfxKO();
+      if (winner.slot === 0) state.p1Wins++;
+      else state.p2Wins++;
+      const isPerfect = winner.hp === winner.maxHp;
+      state.bannerText = isPerfect ? 'PERFECT K.O.!' : 'K.O.!';
+      state.bannerSub = `${winner.def.name} WINS ROUND ${state.round}`;
+      winner.state = 'victory';
+    }
+
+    function triggerTimeOver() {
+      const [p1, p2] = state.fighters;
+      const p1Pct = p1.hp / p1.maxHp;
+      const p2Pct = p2.hp / p2.maxHp;
+      state.phase = 'ko';
+      state.phaseTimer = 2.5;
+      state.bannerText = 'TIME OVER!';
+      if (p1Pct >= p2Pct) {
+        state.p1Wins++;
+        p1.state = 'victory';
+        state.bannerSub = `${p1.def.name} WINS ON HEALTH`;
+      } else {
+        state.p2Wins++;
+        p2.state = 'victory';
+        state.bannerSub = `${p2.def.name} WINS ON HEALTH`;
+      }
+      audio.sfxAnnounce();
+    }
+
+    // ---------------- 9. SMART REACTIVE AI OPPONENT ----------------
+    function updateAI(ai, foe) {
+      if (ai.aiCooldown > 0) ai.aiCooldown--;
+      if (ai.aiGuardFrames > 0) ai.aiGuardFrames--;
+
+      const dist = Math.abs(foe.x - ai.x);
+      const diffAggro = [0.35, 0.62, 0.88][state.aiDiff];
+      const diffBlock = [0.28, 0.56, 0.82][state.aiDiff];
+
+      // Reactive blocking when player attacks nearby
+      if (foe.state === 'attack' && dist < 170 && ai.y === 0 && ['idle', 'walk', 'block'].includes(ai.state)) {
+        if (ai.aiGuardFrames === 0 && Math.random() < diffBlock * 0.25) {
+          ai.aiGuardFrames = 14 + state.aiDiff * 6;
+        }
+      }
+      if (ai.aiGuardFrames > 0 && ['idle', 'walk', 'block'].includes(ai.state)) {
+        ai.state = 'block';
+        ai.vx *= 0.7;
+        return;
+      } else if (ai.state === 'block') {
+        ai.state = 'idle';
+      }
+
+      // Combo follow-up
+      if (ai.state === 'attack' && ai.currentMove === 'punch1' && ai.moveFrame === 7 && Math.random() < diffAggro) {
+        tryStartMove(ai, 'punch2');
+        return;
+      }
+      if (ai.state === 'attack' && ai.currentMove === 'punch2' && ai.moveFrame === 8 && Math.random() < diffAggro) {
+        tryStartMove(ai, ai.meter >= 35 && Math.random() < 0.45 ? 'special' : 'kick1');
+        return;
+      }
+
+      if (!['idle', 'walk'].includes(ai.state)) return;
+
+      // Spacing & attack decision
+      const moveSpd = 265 + (ai.def.spd - 80) * 3.8;
+      if (dist > 155) {
+        ai.state = 'walk';
+        ai.vx = ai.facing * moveSpd;
+        // Occasional special dash-in
+        if (ai.aiCooldown <= 0 && dist < 240 && ai.meter >= 35 && Math.random() < 0.04 * diffAggro) {
+          tryStartMove(ai, 'special');
+          ai.aiCooldown = 36 - state.aiDiff * 8;
+        }
+      } else if (dist < 78) {
+        ai.state = 'walk';
+        ai.vx = -ai.facing * moveSpd * 0.6;
+      } else {
+        ai.state = 'idle';
+        ai.vx *= 0.75;
+      }
+
+      if (ai.aiCooldown <= 0 && dist <= 158) {
+        const r = Math.random();
+        if (ai.meter >= 100 && r < 0.28 * diffAggro) {
+          tryStartMove(ai, 'ultimate');
+        } else if (ai.meter >= 35 && r < 0.36 * diffAggro) {
+          tryStartMove(ai, 'special');
+        } else if (r < 0.46) {
+          tryStartMove(ai, 'punch1');
+        } else if (r < 0.68) {
+          tryStartMove(ai, 'kick1');
+        } else if (r < 0.84) {
+          tryStartMove(ai, 'heavyPunch');
+        } else {
+          tryStartMove(ai, 'lowSweep');
+        }
+        ai.aiCooldown = Math.max(10, 32 - state.aiDiff * 9 + Math.floor(Math.random() * 14));
+      }
+    }
+
+    // ---------------- 10. KEYBOARD INPUT & CONTROLS ----------------
+    const keys = {};
+    function isDownHeld(slot) {
+      return slot === 0 ? Boolean(keys['KeyS']) : Boolean(keys['ArrowDown']);
+    }
+
+    function handlePlayerInput(f) {
+      const p1 = f.slot === 0;
+      const left  = p1 ? keys['KeyA'] : keys['ArrowLeft'];
+      const right = p1 ? keys['KeyD'] : keys['ArrowRight'];
+      const up    = p1 ? keys['KeyW'] : keys['ArrowUp'];
+      const down  = p1 ? keys['KeyS'] : keys['ArrowDown'];
+      const block = p1 ? keys['KeyU'] : (keys['Numpad4'] || keys['Digit4']);
+
+      if (f.state === 'hit' || f.state === 'knockdown' || f.state === 'wakeup' || f.state === 'ko' || f.state === 'victory') return;
+      if (f.state === 'attack') return;
+
+      // Block
+      if (block && f.y === 0) {
+        f.state = 'block';
+        f.vx *= 0.7;
+        return;
+      } else if (f.state === 'block') {
+        f.state = 'idle';
+      }
+
+      // Jump
+      if (up && f.y === 0) {
+        f.vy = -880;
+        f.state = 'jump';
+        spawnBurst(f.x, 0, '#cbd5e1', 6, 140);
+        return;
+      }
+
+      // Crouch
+      if (down && f.y === 0) {
+        f.state = 'crouch';
+        f.vx *= 0.72;
+        return;
+      }
+
+      const dir = (right ? 1 : 0) - (left ? 1 : 0);
+      const spd = (265 + (f.def.spd - 80) * 4.0) * (f.dashFrames > 0 ? 1.75 : 1.0);
+      if (dir !== 0) {
+        f.vx = dir * spd;
+        if (f.y === 0) f.state = 'walk';
+      } else {
+        if (f.y === 0) {
+          f.vx *= 0.72;
+          f.state = 'idle';
+        }
+      }
+    }
+
+    function triggerPlayerAttackKey(slot, code) {
+      if (state.screen !== 'match' || state.paused || state.phase !== 'fight') return;
+      const f = state.fighters[slot];
+      if (!f) return;
+      if (slot === 1 && state.mode === 'ai') return;
+
+      const p1 = slot === 0;
+      const fwdHeld = p1
+        ? (f.facing === 1 ? keys['KeyD'] : keys['KeyA'])
+        : (f.facing === 1 ? keys['ArrowRight'] : keys['ArrowLeft']);
+      const downHeld = isDownHeld(slot);
+
+      const isPunch   = p1 ? code === 'KeyJ' : code === 'Numpad1';
+      const isKick    = p1 ? code === 'KeyK' : code === 'Numpad2';
+      const isSpecial = p1 ? code === 'KeyL' : code === 'Numpad3';
+      const isUlt     = p1 ? (code === 'KeyI' || (keys['KeyJ'] && keys['KeyL'])) : (code === 'Numpad5' || (keys['Numpad1'] && keys['Numpad3']));
+
+      if (isUlt && f.meter >= 100) {
+        tryStartMove(f, 'ultimate');
+      } else if (isSpecial) {
+        tryStartMove(f, 'special');
+      } else if (isPunch) {
+        if (f.state === 'attack' && f.currentMove === 'punch1') tryStartMove(f, 'punch2');
+        else if (downHeld) tryStartMove(f, 'crouchUpper');
+        else if (fwdHeld) tryStartMove(f, 'heavyPunch');
+        else tryStartMove(f, 'punch1');
+      } else if (isKick) {
+        if (f.state === 'attack' && f.currentMove === 'kick1') tryStartMove(f, 'heavyKick');
+        else if (downHeld) tryStartMove(f, 'lowSweep');
+        else if (fwdHeld) tryStartMove(f, 'heavyKick');
+        else tryStartMove(f, 'kick1');
+      }
+    }
+
+    // Double-tap dash detection
+    function checkDoubleTap(slot, dir) {
+      if (state.screen !== 'match' || state.phase !== 'fight') return;
+      const f = state.fighters[slot];
+      if (!f || f.y !== 0 || f.state === 'attack') return;
+      const now = performance.now();
+      if (f.lastTapDir === dir && now - f.lastTapTime < 240) {
+        f.dashFrames = 11;
+        f.vx = dir * 560;
+        spawnBurst(f.x, -8, '#94a3b8', 7, 170);
+      }
+      f.lastTapDir = dir;
+      f.lastTapTime = now;
+    }
+
+    // ---------------- 11. PASSWORD MODAL (HARSHAT LOCK) ----------------
+    const pwOverlay = document.getElementById('pw-overlay');
+    const pwBox = document.getElementById('pw-box');
+    const pwInput = document.getElementById('pw-input');
+    const pwError = document.getElementById('pw-error');
+
+    function openPasswordModal() {
+      state.pwOpen = true;
+      pwInput.value = '';
+      pwError.textContent = '';
+      pwOverlay.classList.add('open');
+      setTimeout(() => pwInput.focus(), 30);
+    }
+    function closePasswordModal() {
+      state.pwOpen = false;
+      pwOverlay.classList.remove('open');
+      pwInput.blur();
+    }
+    function verifyPassword() {
+      if (pwInput.value.trim() === '7055235063') {
+        state.harshatUnlocked = true;
+        audio.sfxFanfare();
+        closePasswordModal();
+        state.p1Id = 0;
+        state.selectStep = 1;
+        state.p2Cursor = state.p2Cursor === 0 ? 1 : state.p2Cursor;
+      } else {
+        audio.sfxDeny();
+        pwError.textContent = 'ACCESS DENIED! Only the King can play as Harshat.';
+        pwBox.classList.remove('shake');
+        void pwBox.offsetWidth;
+        pwBox.classList.add('shake');
+        pwInput.value = '';
+        pwInput.focus();
+      }
+    }
+
+    // ---------------- 12. KEYBOARD-ONLY GLOBAL NAVIGATION ----------------
+    window.addEventListener('keydown', (e) => {
+      audio.init();
+      // Password modal captures all keys cleanly
+      if (state.pwOpen) {
+        if (e.code === 'Enter') { e.preventDefault(); verifyPassword(); }
+        else if (e.code === 'Escape') { e.preventDefault(); audio.sfxBack(); closePasswordModal(); }
+        return;
+      }
+
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+        e.preventDefault();
+      }
+
+      const firstPress = !keys[e.code];
+      keys[e.code] = true;
+
+      if (firstPress && e.code === 'KeyM' && state.screen !== 'select') {
+        audio.toggleBGM();
+      }
+
+      if (state.screen === 'menu' && firstPress) {
+        audio.startBGM('menu');
+        if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+          state.menuCursor = (state.menuCursor + 3) % 4; audio.sfxMove();
+        } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+          state.menuCursor = (state.menuCursor + 1) % 4; audio.sfxMove();
+        } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+          if (state.menuCursor === 2) { state.aiDiff = (state.aiDiff + 2) % 3; audio.sfxMove(); }
+        } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+          if (state.menuCursor === 2) { state.aiDiff = (state.aiDiff + 1) % 3; audio.sfxMove(); }
+        } else if (e.code === 'Enter' || e.code === 'Space') {
+          audio.sfxConfirm();
+          if (state.menuCursor === 0) { state.mode = 'ai'; state.screen = 'select'; state.selectStep = 0; }
+          else if (state.menuCursor === 1) { state.mode = 'pvp'; state.screen = 'select'; state.selectStep = 0; }
+          else if (state.menuCursor === 2) { state.aiDiff = (state.aiDiff + 1) % 3; }
+          else if (state.menuCursor === 3) { audio.toggleBGM(); }
+        }
+        return;
+      }
+
+      if (state.screen === 'select' && firstPress) {
+        const cur = state.selectStep === 0 ? 'p1Cursor' : 'p2Cursor';
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+          state[cur] = (state[cur] + 1) % 10; audio.sfxMove();
+        } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+          state[cur] = (state[cur] + 9) % 10; audio.sfxMove();
+        } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+          state[cur] = (state[cur] + 5) % 10; audio.sfxMove();
+        } else if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+          state[cur] = (state[cur] + 5) % 10; audio.sfxMove();
+        } else if (e.code === 'Escape' || e.code === 'Backspace') {
+          audio.sfxBack();
+          if (state.selectStep === 1) state.selectStep = 0;
+          else state.screen = 'menu';
+        } else if (e.code === 'Enter' || e.code === 'Space') {
+          if (state.selectStep === 0) {
+            if (state.p1Cursor === 0 && !state.harshatUnlocked) {
+              audio.sfxConfirm();
+              openPasswordModal();
+              return;
+            }
+            audio.sfxConfirm();
+            state.p1Id = state.p1Cursor;
+            state.selectStep = 1;
+            if (state.p2Cursor === state.p1Id) state.p2Cursor = (state.p1Id + 1) % 10;
+          } else {
+            // Opponent selection: Harshat requires NO password!
+            audio.sfxConfirm();
+            state.p2Id = state.p2Cursor;
+            startMatch();
+          }
+        }
+        return;
+      }
+
+      if (state.screen === 'match' && firstPress) {
+        if (state.matchOver) {
+          if (e.code === 'ArrowUp' || e.code === 'KeyW') { state.postCursor = (state.postCursor + 2) % 3; audio.sfxMove(); }
+          else if (e.code === 'ArrowDown' || e.code === 'KeyS') { state.postCursor = (state.postCursor + 1) % 3; audio.sfxMove(); }
+          else if (e.code === 'Enter' || e.code === 'Space') {
+            audio.sfxConfirm();
+            if (state.postCursor === 0) startMatch();
+            else if (state.postCursor === 1) { state.screen = 'select'; state.selectStep = 0; audio.startBGM('menu'); }
+            else { state.screen = 'menu'; audio.startBGM('menu'); }
+          }
+          return;
+        }
+
+        if (e.code === 'Escape') {
+          state.paused = !state.paused;
+          state.pauseCursor = 0;
+          audio.sfxMove();
+          return;
+        }
+
+        if (state.paused) {
+          if (e.code === 'ArrowUp' || e.code === 'KeyW') { state.pauseCursor = (state.pauseCursor + 3) % 4; audio.sfxMove(); }
+          else if (e.code === 'ArrowDown' || e.code === 'KeyS') { state.pauseCursor = (state.pauseCursor + 1) % 4; audio.sfxMove(); }
+          else if (e.code === 'Enter' || e.code === 'Space') {
+            audio.sfxConfirm();
+            if (state.pauseCursor === 0) state.paused = false;
+            else if (state.pauseCursor === 1) startMatch();
+            else if (state.pauseCursor === 2) { state.screen = 'select'; state.selectStep = 0; audio.startBGM('menu'); }
+            else { state.screen = 'menu'; audio.startBGM('menu'); }
+          }
+          return;
+        }
+
+        // Double-tap dashes
+        if (e.code === 'KeyA') checkDoubleTap(0, -1);
+        if (e.code === 'KeyD') checkDoubleTap(0, 1);
+        if (e.code === 'ArrowLeft' && state.mode === 'pvp') checkDoubleTap(1, -1);
+        if (e.code === 'ArrowRight' && state.mode === 'pvp') checkDoubleTap(1, 1);
+
+        // Combat attack keys
+        triggerPlayerAttackKey(0, e.code);
+        triggerPlayerAttackKey(1, e.code);
+      }
+    });
+
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+    // ---------------- 13. MATCH PHYSICS & SIMULATION UPDATE ----------------
+    function updateMatch(dt) {
+      if (state.paused || state.matchOver) return;
+
+      if (state.ultFlash > 0) state.ultFlash = Math.max(0, state.ultFlash - dt);
+      if (state.shakeMag > 0) state.shakeMag = Math.max(0, state.shakeMag - dt * 42);
+
+      // Hitstop freeze frames for Tekken impact weight
+      if (state.hitstop > 0) {
+        state.hitstop--;
+        updateParticles(dt * 0.25);
+        return;
+      }
+
+      const simDt = dt * state.slowMo;
+      const [p1, p2] = state.fighters;
+
+      // Phase state machine
+      if (state.phase === 'intro') {
+        state.phaseTimer -= dt;
+        if (state.phaseTimer <= 0.65 && state.bannerText !== 'FIGHT!') {
+          state.bannerText = 'FIGHT!';
+          state.bannerSub = '';
+          audio.sfxConfirm();
+        }
+        if (state.phaseTimer <= 0) {
+          state.phase = 'fight';
+          state.bannerText = '';
+        }
+      } else if (state.phase === 'fight') {
+        state.roundTimerAcc += dt;
+        if (state.roundTimerAcc >= 1.0) {
+          state.roundTimerAcc -= 1.0;
+          state.roundTimer = Math.max(0, state.roundTimer - 1);
+          if (state.roundTimer === 0) triggerTimeOver();
+        }
+        handlePlayerInput(p1);
+        if (state.mode === 'pvp') handlePlayerInput(p2);
+        else updateAI(p2, p1);
+      } else if (state.phase === 'ko') {
+        state.phaseTimer -= dt;
+        if (state.phaseTimer < 1.7) state.slowMo = Math.min(1.0, state.slowMo + dt * 1.4);
+        if (state.phaseTimer <= 0) {
+          if (state.p1Wins >= 2 || state.p2Wins >= 2) {
+            state.matchOver = true;
+            state.postCursor = 0;
+            state.phase = 'match_end';
+            const winName = state.p1Wins >= 2 ? `PLAYER 1 (${p1.def.name}) WINS!` : `${state.mode === 'ai' ? 'CPU' : 'PLAYER 2'} (${p2.def.name}) WINS!`;
+            state.bannerText = winName;
+            state.bannerSub = 'HRIT BCA SECTION B CHAMPION';
+            audio.sfxFanfare();
+          } else {
+            state.round++;
+            startRound();
+            return;
+          }
+        }
+      }
+
+      // Update both fighters
+      for (const f of state.fighters) {
+        f.animTime += simDt;
+        if (f.invulnFrames > 0) f.invulnFrames--;
+        if (f.dashFrames > 0) f.dashFrames--;
+        if (f.comboTimer > 0) {
+          f.comboTimer -= simDt;
+          if (f.comboTimer <= 0) f.comboCount = 0;
+        }
+        // Delayed red damage bar
+        if (f.redHp > f.hp) f.redHp = Math.max(f.hp, f.redHp - 260 * dt);
+
+        if (f.state === 'attack' && f.currentMove) {
+          f.moveFrame++;
+          const m = MOVES[f.currentMove];
+          if (f.y === 0) f.vx *= 0.85;
+          // Emit motion trail from attacking limb during active frames
+          if (f.anchors && f.moveFrame >= m.startup && f.moveFrame <= m.startup + m.active) {
+            const pt = f.anchors[m.trailBone];
+            if (pt) {
+              state.trails.push({ x: pt.x, y: pt.y, color: m.isUltimate || f.currentMove === 'special' ? f.def.aura : '#ffffff', life: 0.16, r: m.heavy ? 13 : 8 });
+            }
+          }
+          if (f.moveFrame >= m.startup + m.active + m.recovery) {
+            if (f.queuedMove) {
+              executeMove(f, f.queuedMove);
+            } else {
+              f.state = f.y < 0 ? 'jump' : 'idle';
+              f.currentMove = null;
+            }
+          } else if (f.queuedMove && f.moveFrame >= m.startup + m.active) {
+            executeMove(f, f.queuedMove);
+          }
+        } else if (f.state === 'hit' || f.state === 'block') {
+          if (f.state === 'hit') {
+            f.stateFrame--;
+            f.vx *= 0.86;
+            if (f.stateFrame <= 0) f.state = f.y < 0 ? 'jump' : 'idle';
+          } else if (f.stateFrame > 0) {
+            f.stateFrame--;
+            f.vx *= 0.82;
+          }
+        } else if (f.state === 'knockdown') {
+          f.vx *= 0.92;
+          if (f.y === 0) {
+            f.stateFrame--;
+            if (f.stateFrame <= 0) {
+              f.state = 'wakeup';
+              f.stateFrame = 12;
+              f.invulnFrames = 22;
+            }
+          }
+        } else if (f.state === 'wakeup') {
+          f.stateFrame--;
+          f.vx *= 0.7;
+          if (f.stateFrame <= 0) f.state = 'idle';
+        } else if (f.state === 'ko') {
+          f.vx *= 0.94;
+        }
+
+        // Apply physics & gravity
+        f.x += f.vx * simDt;
+        f.y += f.vy * simDt;
+        if (f.y < 0) {
+          f.vy += GRAVITY * simDt;
+        }
+        if (f.y >= 0) {
+          if (f.vy > 280) {
+            spawnBurst(f.x, 0, '#94a3b8', 8, 180);
+            if (f.state === 'knockdown' || f.state === 'ko') {
+              f.vy = -f.vy * 0.28; // ground bounce!
+              state.shakeMag = Math.max(state.shakeMag, 8);
+              audio.sfxHitLight();
+            } else {
+              f.y = 0; f.vy = 0;
+              if (f.state === 'jump') f.state = 'idle';
+            }
+          } else {
+            f.y = 0; f.vy = 0;
+            if (f.state === 'jump') f.state = 'idle';
+          }
+        }
+        f.x = Math.max(STAGE_LEFT, Math.min(STAGE_RIGHT, f.x));
+      }
+
+      // Pushbox collision (prevent fighters walking through each other)
+      const minSep = 74;
+      const dx = p2.x - p1.x;
+      if (Math.abs(dx) < minSep && Math.abs(p1.y - p2.y) < 110) {
+        const push = (minSep - Math.abs(dx)) * 0.5;
+        const sign = dx >= 0 ? 1 : -1;
+        p1.x = Math.max(STAGE_LEFT, p1.x - sign * push);
+        p2.x = Math.min(STAGE_RIGHT, p2.x + sign * push);
+      }
+
+      // Automatic facing when grounded & neutral
+      if (p1.y === 0 && ['idle', 'walk', 'crouch', 'block'].includes(p1.state)) p1.facing = p2.x >= p1.x ? 1 : -1;
+      if (p2.y === 0 && ['idle', 'walk', 'crouch', 'block'].includes(p2.state)) p2.facing = p1.x >= p2.x ? 1 : -1;
+
+      // Hitbox resolution
+      if (state.phase === 'fight') {
+        if (p1.state === 'attack') checkHit(p1, p2);
+        if (p2.state === 'attack') checkHit(p2, p1);
+      }
+
+      // Dynamic Tekken 2D fighting camera (smooth pan & zoom)
+      const targetCamX = Math.max(-220, Math.min(220, (p1.x + p2.x) * 0.5));
+      const dist = Math.abs(p2.x - p1.x);
+      const targetZoom = Math.max(0.84, Math.min(1.08, 1.18 - dist * 0.00042));
+      state.camX += (targetCamX - state.camX) * Math.min(1, dt * 8);
+      state.camZoom += (targetZoom - state.camZoom) * Math.min(1, dt * 6);
+
+      updateParticles(dt);
+    }
+
+    function updateParticles(dt) {
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.life -= dt;
+        if (!p.ring) {
+          p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 680 * dt;
+        }
+        if (p.life <= 0) state.particles.splice(i, 1);
+      }
+      for (let i = state.trails.length - 1; i >= 0; i--) {
+        state.trails[i].life -= dt;
+        if (state.trails[i].life <= 0) state.trails.splice(i, 1);
+      }
+      for (let i = state.popups.length - 1; i >= 0; i--) {
+        state.popups[i].y -= 36 * dt;
+        state.popups[i].life -= dt;
+        if (state.popups[i].life <= 0) state.popups.splice(i, 1);
+      }
+      for (const e of state.embers) {
+        e.x += e.vx * dt; e.y += e.vy * dt;
+        if (e.y < -10) { e.y = VIRTUAL_H + 10; e.x = Math.random() * VIRTUAL_W; }
+        if (e.x < -10) e.x = VIRTUAL_W + 10;
+        if (e.x > VIRTUAL_W + 10) e.x = -10;
+      }
+    }
+
+    // ---------------- 14. HRIT CAMPUS FIGHTING ARENA RENDERER ----------------
+    function drawArenaBackground(ctx, camX, t) {
+      // 1. Deep twilight fighting sky
+      const sky = ctx.createLinearGradient(0, 0, 0, 500);
+      sky.addColorStop(0, '#050814');
+      sky.addColorStop(0.5, '#111b36');
+      sky.addColorStop(1, '#26182c');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+
+      // Sweeping volumetric stadium floodlights
+      const drawBeam = (bx, ang, col) => {
+        ctx.save();
+        ctx.translate(bx - camX * 0.15, 0);
+        ctx.rotate(ang);
+        const bg = ctx.createLinearGradient(0, 0, 0, 620);
+        bg.addColorStop(0, col);
+        bg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        ctx.moveTo(-24, 0); ctx.lineTo(24, 0); ctx.lineTo(190, 620); ctx.lineTo(-190, 620);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      };
+      drawBeam(220, Math.sin(t * 0.5) * 0.18 + 0.16, 'rgba(56, 189, 248, 0.14)');
+      drawBeam(1060, -Math.sin(t * 0.45) * 0.18 - 0.16, 'rgba(250, 204, 21, 0.13)');
+
+      // 2. Parallax HRIT College Campus Building Facade
+      const bx = VIRTUAL_W * 0.5 - camX * 0.32;
+      ctx.fillStyle = '#0e1629';
+      ctx.fillRect(bx - 560, 155, 1120, 315);
+      // Architectural wings & parapet
+      ctx.fillStyle = '#16213c';
+      ctx.fillRect(bx - 210, 118, 420, 352);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(bx - 210, 118, 420, 352);
+
+      // Illuminated Classroom Windows
+      for (let row = 0; row < 3; row++) {
+        for (let col = -7; col <= 7; col++) {
+          if (Math.abs(col) <= 2 && row === 0) continue;
+          const wx = bx + col * 68 - 22;
+          const wy = 195 + row * 68;
+          const lit = ((col * 7 + row * 3) & 3) !== 0;
+          ctx.fillStyle = lit ? 'rgba(254, 240, 138, 0.28)' : 'rgba(15, 23, 42, 0.8)';
+          ctx.fillRect(wx, wy, 44, 34);
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+          ctx.strokeRect(wx, wy, 44, 34);
+        }
+      }
+
+      // Glowing HRIT BCA ARENA Architectural Sign
+      ctx.fillStyle = '#070b14';
+      ctx.fillRect(bx - 195, 136, 390, 56);
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(bx - 195, 136, 390, 56);
+      ctx.font = '900 22px Orbitron, sans-serif';
+      ctx.fillStyle = '#fde047';
+      ctx.textAlign = 'center';
+      ctx.fillText('HRIT BCA FIGHTING ARENA', bx, 166);
+      ctx.font = '700 12px Rajdhani, sans-serif';
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText('SCHOOL OF COMPUTER APPLICATIONS • SECTION B', bx, 184);
+
+      // Campus Trees silhouettes on left & right
+      ctx.fillStyle = '#08101c';
+      [-580, -490, 490, 580].forEach(tx => {
+        ctx.beginPath();
+        ctx.arc(bx + tx, 385, 68, 0, Math.PI * 2);
+        ctx.arc(bx + tx + 34, 410, 52, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // 3. Cheering Student Crowd Silhouettes behind Stage Barriers
+      const cx = -camX * 0.58;
+      ctx.fillStyle = '#060a12';
+      for (let i = -4; i < 36; i++) {
+        const px = cx + i * 44;
+        const bob = Math.abs(Math.sin(t * 4.5 + i * 1.3)) * 7;
+        ctx.beginPath();
+        ctx.arc(px, 442 - bob, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillRect(px - 14, 452 - bob, 28, 42);
+      }
+      // Subtle crowd camera flashes
+      if (Math.sin(t * 17) > 0.93) {
+        const fx = ((Math.sin(t * 53) * 0.5 + 0.5) * VIRTUAL_W);
+        const fg = ctx.createRadialGradient(fx, 446, 1, fx, 446, 26);
+        fg.addColorStop(0, 'rgba(255,255,255,0.9)');
+        fg.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = fg;
+        ctx.beginPath(); ctx.arc(fx, 446, 26, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Metallic Stage Guardrail
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(0, 476, VIRTUAL_W, 12);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(0, 476, VIRTUAL_W, 2.5);
+
+      // 4. Perspective Tournament Floor with Center Emblem & Reflections
+      const floorGrad = ctx.createLinearGradient(0, 488, 0, VIRTUAL_H);
+      floorGrad.addColorStop(0, '#131b2e');
+      floorGrad.addColorStop(0.45, '#1e293b');
+      floorGrad.addColorStop(1, '#0b1120');
+      ctx.fillStyle = floorGrad;
+      ctx.fillRect(0, 488, VIRTUAL_W, VIRTUAL_H - 488);
+
+      // Perspective floor grid lines
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.16)';
+      ctx.lineWidth = 1.5;
+      for (let i = -9; i <= 9; i++) {
+        const topX = VIRTUAL_W * 0.5 + i * 95 - camX * 0.65;
+        const botX = VIRTUAL_W * 0.5 + i * 190 - camX * 1.15;
+        ctx.beginPath(); ctx.moveTo(topX, 488); ctx.lineTo(botX, VIRTUAL_H); ctx.stroke();
+      }
+      [520, 565, 622, 685].forEach(y => {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(VIRTUAL_W, y); ctx.stroke();
+      });
+
+      // Center HRIT Section B Emblem on floor
+      ctx.save();
+      ctx.translate(VIRTUAL_W * 0.5 - camX * 0.9, 588);
+      ctx.scale(1, 0.28);
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.45)';
+      ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.arc(0, 0, 145, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, 118, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+
+      // Atmospheric floating embers
+      for (const e of state.embers) {
+        ctx.fillStyle = `rgba(253, 224, 71, ${e.a})`;
+        ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // ---------------- 15. COMPUTE FIGHTER POSE ----------------
+    function computeFighterPose(f) {
+      if (f.state === 'attack' && f.currentMove) {
+        const m = MOVES[f.currentMove];
+        const target = POSES[m.pose] || POSES.punch1;
+        const base = getStancePose(f.def.stance, f.animTime);
+        if (f.moveFrame < m.startup) {
+          return lerpPose(base, target, f.moveFrame / Math.max(1, m.startup));
+        } else if (f.moveFrame <= m.startup + m.active) {
+          return target;
+        } else {
+          const rec = (f.moveFrame - m.startup - m.active) / Math.max(1, m.recovery);
+          return lerpPose(target, base, Math.min(1, rec));
+        }
+      }
+      if (f.state === 'walk') {
+        const cyc = (Math.sin(f.animTime * 11) + 1) * 0.5;
+        return lerpPose(POSES.walk_a, POSES.walk_b, cyc);
+      }
+      if (f.state === 'crouch') return POSES.crouch;
+      if (f.state === 'jump') return POSES.jump;
+      if (f.state === 'block') return POSES.block;
+      if (f.state === 'hit') return POSES.hit;
+      if (f.state === 'knockdown' || f.state === 'ko') return POSES.knockdown;
+      if (f.state === 'wakeup') return lerpPose(POSES.knockdown, getStancePose(f.def.stance, f.animTime), 1 - f.stateFrame / 12);
+      if (f.state === 'victory') return POSES.victory;
+      return getStancePose(f.def.stance, f.animTime);
+    }
+
+    // ---------------- 16. TEKKEN-STYLE ARCADE HUD RENDERER ----------------
+    function drawMatchHUD(ctx) {
+      const [p1, p2] = state.fighters;
+      if (!p1 || !p2) return;
+
+      // Top angled metallic HUD bar container
+      const barW = 435, barH = 26, topY = 30;
+
+      // Portraits
+      const drawPortraitFrame = (x, def, flip = false) => {
+        ctx.save();
+        ctx.fillStyle = '#090d16';
+        ctx.strokeStyle = def.isHarshat ? '#facc15' : '#38bdf8';
+        ctx.lineWidth = 3;
+        ctx.fillRect(x, 18, 76, 76);
+        if (flip) {
+          ctx.translate(x + 76, 18); ctx.scale(-1, 1);
+          ctx.drawImage(PORTRAITS[def.id], 0, 0, 76, 76);
+        } else {
+          ctx.drawImage(PORTRAITS[def.id], x, 18, 76, 76);
+        }
+        ctx.restore();
+        ctx.strokeStyle = def.isHarshat ? '#facc15' : '#38bdf8';
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(x, 18, 76, 76);
+      };
+      drawPortraitFrame(22, p1.def, false);
+      drawPortraitFrame(VIRTUAL_W - 98, p2.def, true);
+
+      // P1 Health Bar (drains right-to-left towards center or left-to-right; classic Tekken drains toward center)
+      const drawHealthBar = (x, w, f, alignRight) => {
+        ctx.save();
+        ctx.fillStyle = 'rgba(7, 10, 18, 0.88)';
+        ctx.fillRect(x, topY, w, barH);
+        const redPct = Math.max(0, f.redHp / f.maxHp);
+        const hpPct  = Math.max(0, f.hp / f.maxHp);
+
+        // Delayed red damage bar
+        ctx.fillStyle = '#dc2626';
+        if (alignRight) ctx.fillRect(x + w * (1 - redPct), topY + 2, w * redPct, barH - 4);
+        else ctx.fillRect(x, topY + 2, w * redPct, barH - 4);
+
+        // Active health bar gradient
+        const g = ctx.createLinearGradient(x, topY, x + w, topY);
+        if (hpPct < 0.25) { g.addColorStop(0, '#ef4444'); g.addColorStop(1, '#f97316'); }
+        else { g.addColorStop(0, '#eab308'); g.addColorStop(0.55, '#22c55e'); g.addColorStop(1, '#4ade80'); }
+        ctx.fillStyle = g;
+        if (alignRight) ctx.fillRect(x + w * (1 - hpPct), topY + 2, w * hpPct, barH - 4);
+        else ctx.fillRect(x, topY + 2, w * hpPct, barH - 4);
+
+        ctx.strokeStyle = f.def.isHarshat ? '#facc15' : '#94a3b8';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x, topY, w, barH);
+        ctx.restore();
+      };
+
+      drawHealthBar(108, barW, p1, true);
+      drawHealthBar(VIRTUAL_W - 108 - barW, barW, p2, false);
+
+      // Fighter Names & Win Orbs (Best of 3)
+      ctx.font = '900 20px Orbitron, sans-serif';
+      ctx.fillStyle = p1.def.isHarshat ? '#fde047' : '#f8fafc';
+      ctx.textAlign = 'left';
+      ctx.fillText(p1.def.name, 110, 79);
+
+      ctx.fillStyle = p2.def.isHarshat ? '#fde047' : '#f8fafc';
+      ctx.textAlign = 'right';
+      ctx.fillText(p2.def.name + (state.mode === 'ai' ? ' [CPU]' : ''), VIRTUAL_W - 110, 79);
+
+      // Win Orbs
+      for (let i = 0; i < 2; i++) {
+        ctx.beginPath(); ctx.arc(510 - i * 24, 72, 7.5, 0, Math.PI * 2);
+        ctx.fillStyle = i < state.p1Wins ? '#facc15' : 'rgba(255,255,255,0.16)';
+        ctx.fill(); ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.5; ctx.stroke();
+
+        ctx.beginPath(); ctx.arc(VIRTUAL_W - 510 + i * 24, 72, 7.5, 0, Math.PI * 2);
+        ctx.fillStyle = i < state.p2Wins ? '#facc15' : 'rgba(255,255,255,0.16)';
+        ctx.fill(); ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.5; ctx.stroke();
+      }
+
+      // Center 99-Second Timer & Round Box
+      ctx.fillStyle = 'rgba(7, 10, 18, 0.92)';
+      ctx.fillRect(VIRTUAL_W * 0.5 - 48, 16, 96, 70);
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(VIRTUAL_W * 0.5 - 48, 16, 96, 70);
+
+      ctx.textAlign = 'center';
+      ctx.font = '700 12px Rajdhani, sans-serif';
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText(`ROUND ${state.round}`, VIRTUAL_W * 0.5, 32);
+      ctx.font = '900 38px Orbitron, sans-serif';
+      ctx.fillStyle = state.roundTimer <= 15 ? '#ef4444' : '#fde047';
+      ctx.fillText(String(state.roundTimer).padStart(2, '0'), VIRTUAL_W * 0.5, 73);
+
+      // Bottom Special / Ultimate Meters
+      const drawMeter = (x, w, f, alignRight) => {
+        const y = VIRTUAL_H - 42;
+        ctx.fillStyle = 'rgba(7, 10, 18, 0.86)';
+        ctx.fillRect(x, y, w, 16);
+        const pct = Math.min(1, f.meter / 100);
+        const mg = ctx.createLinearGradient(x, y, x + w, y);
+        if (pct >= 1) { mg.addColorStop(0, '#f59e0b'); mg.addColorStop(0.5, '#fef08a'); mg.addColorStop(1, '#facc15'); }
+        else { mg.addColorStop(0, '#0284c7'); mg.addColorStop(1, '#38bdf8'); }
+        ctx.fillStyle = mg;
+        if (alignRight) ctx.fillRect(x + w * (1 - pct), y + 2, w * pct, 12);
+        else ctx.fillRect(x, y + 2, w * pct, 12);
+        ctx.strokeStyle = pct >= 1 ? '#facc15' : '#475569';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x, y, w, 16);
+
+        ctx.font = '700 13px Orbitron, sans-serif';
+        ctx.fillStyle = pct >= 1 ? '#fde047' : '#cbd5e1';
+        ctx.textAlign = alignRight ? 'right' : 'left';
+        const label = pct >= 1 ? `MAX • ULTIMATE READY! [${f.slot === 0 ? 'I' : 'NUM5'}]` : `SPECIAL METER ${Math.floor(f.meter)}%`;
+        ctx.fillText(label, alignRight ? x + w : x, y - 6);
+      };
+      drawMeter(36, 330, p1, false);
+      drawMeter(VIRTUAL_W - 366, 330, p2, true);
+
+      // Controls strip at very bottom center
+      ctx.textAlign = 'center';
+      ctx.font = '600 13px Rajdhani, sans-serif';
+      ctx.fillStyle = 'rgba(203, 213, 225, 0.78)';
+      ctx.fillText('P1: A/D Move • W Jump • S Crouch • J Punch • K Kick • L Special • U Block • I Ultimate   |   ESC Pause   |   M BGM', VIRTUAL_W * 0.5, VIRTUAL_H - 10);
+
+      // Cinematic Ultimate Flash Banner
+      if (state.ultFlash > 0) {
+        ctx.fillStyle = `rgba(0, 0, 0, ${state.ultFlash * 0.65})`;
+        ctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+        ctx.fillStyle = `rgba(250, 204, 21, ${state.ultFlash * 0.25})`;
+        ctx.fillRect(0, VIRTUAL_H * 0.38, VIRTUAL_W, 92);
+        ctx.font = '900 34px Orbitron, sans-serif';
+        ctx.fillStyle = '#fef08a';
+        ctx.textAlign = 'center';
+        ctx.fillText(state.ultBanner, VIRTUAL_W * 0.5, VIRTUAL_H * 0.38 + 58);
+      }
+
+      // Big Arcade Callout (ROUND 1 / FIGHT! / K.O.! / PLAYER 1 WINS!)
+      if (state.bannerText) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(5, 8, 18, 0.72)';
+        ctx.fillRect(0, VIRTUAL_H * 0.34, VIRTUAL_W, 132);
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, VIRTUAL_H * 0.34); ctx.lineTo(VIRTUAL_W, VIRTUAL_H * 0.34);
+        ctx.moveTo(0, VIRTUAL_H * 0.34 + 132); ctx.lineTo(VIRTUAL_W, VIRTUAL_H * 0.34 + 132);
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.font = '900 58px Orbitron, sans-serif';
+        ctx.fillStyle = '#fde047';
+        ctx.shadowColor = 'rgba(239, 68, 68, 0.85)';
+        ctx.shadowBlur = 22;
+        ctx.fillText(state.bannerText, VIRTUAL_W * 0.5, VIRTUAL_H * 0.34 + 74);
+        ctx.shadowBlur = 0;
+        if (state.bannerSub) {
+          ctx.font = '700 22px Rajdhani, sans-serif';
+          ctx.fillStyle = '#e2e8f0';
+          ctx.fillText(state.bannerSub, VIRTUAL_W * 0.5, VIRTUAL_H * 0.34 + 112);
+        }
+        ctx.restore();
+      }
+
+      // Pause / Post-Match Keyboard Overlay
+      if (state.paused || state.matchOver) {
+        const opts = state.matchOver
+          ? ['REMATCH', 'CHARACTER SELECT', 'MAIN MENU']
+          : ['RESUME FIGHT', 'RESTART MATCH', 'CHARACTER SELECT', 'MAIN MENU'];
+        const cur = state.matchOver ? state.postCursor : state.pauseCursor;
+        const boxY = state.matchOver ? 425 : 220;
+        const boxH = opts.length * 52 + 78;
+
+        ctx.fillStyle = 'rgba(4, 7, 15, 0.84)';
+        if (!state.matchOver) ctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+        ctx.fillStyle = 'rgba(10, 15, 28, 0.96)';
+        ctx.fillRect(VIRTUAL_W * 0.5 - 210, boxY, 420, boxH);
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(VIRTUAL_W * 0.5 - 210, boxY, 420, boxH);
+
+        ctx.textAlign = 'center';
+        ctx.font = '900 22px Orbitron, sans-serif';
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillText(state.matchOver ? 'MATCH COMPLETE' : 'PAUSED', VIRTUAL_W * 0.5, boxY + 38);
+
+        opts.forEach((label, i) => {
+          const y = boxY + 62 + i * 52;
+          const active = i === cur;
+          ctx.fillStyle = active ? 'rgba(250, 204, 21, 0.2)' : 'rgba(255,255,255,0.04)';
+          ctx.fillRect(VIRTUAL_W * 0.5 - 175, y, 350, 40);
+          ctx.strokeStyle = active ? '#facc15' : 'rgba(148,163,184,0.25)';
+          ctx.lineWidth = active ? 2 : 1;
+          ctx.strokeRect(VIRTUAL_W * 0.5 - 175, y, 350, 40);
+          ctx.font = '700 20px Orbitron, sans-serif';
+          ctx.fillStyle = active ? '#fef08a' : '#cbd5e1';
+          ctx.fillText(active ? `▶ ${label}` : label, VIRTUAL_W * 0.5, y + 27);
+        });
+      }
+    }
+
+    // ---------------- 17. MAIN MENU & CHARACTER SELECT SCREENS ----------------
+    function drawMainMenu(ctx, t) {
+      drawArenaBackground(ctx, Math.sin(t * 0.35) * 140, t);
+
+      // Dramatic vignette
+      const vg = ctx.createRadialGradient(VIRTUAL_W * 0.5, VIRTUAL_H * 0.45, 120, VIRTUAL_W * 0.5, VIRTUAL_H * 0.5, 760);
+      vg.addColorStop(0, 'rgba(6, 10, 20, 0.32)');
+      vg.addColorStop(1, 'rgba(4, 6, 12, 0.92)');
+      ctx.fillStyle = vg;
+      ctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+
+      // Live animated Harshat & Dhruv facing off in background!
+      drawFighterBody(ctx, 290, 610, 1, FIGHTERS[1], getStancePose('boxing', t), 1.38, {});
+      drawFighterBody(ctx, 990, 610, -1, FIGHTERS[0], getStancePose('mishima', t), 1.38, {});
+
+      // Title Logo
+      ctx.textAlign = 'center';
+      ctx.font = '700 16px Orbitron, sans-serif';
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText('TEKKEN 3 INSPIRED • 2D MARTIAL ARTS CHAMPIONSHIP', VIRTUAL_W * 0.5, 112);
+
+      ctx.font = '900 58px Orbitron, sans-serif';
+      const tg = ctx.createLinearGradient(0, 125, 0, 195);
+      tg.addColorStop(0, '#ffffff');
+      tg.addColorStop(0.55, '#fde047');
+      tg.addColorStop(1, '#f97316');
+      ctx.fillStyle = tg;
+      ctx.shadowColor = 'rgba(0,0,0,0.9)';
+      ctx.shadowBlur = 18;
+      ctx.fillText('HRIT BCA SECTION B', VIRTUAL_W * 0.5, 174);
+      ctx.font = '900 34px Orbitron, sans-serif';
+      ctx.fillStyle = '#ef4444';
+      ctx.fillText('FIGHTING ARENA', VIRTUAL_W * 0.5, 222);
+      ctx.shadowBlur = 0;
+
+      // Menu Options Box
+      const diffNames = ['NORMAL', 'HARD', 'TEKKEN MASTER'];
+      const items = [
+        'PLAYER VS AI',
+        'PLAYER 1 VS PLAYER 2',
+        `AI DIFFICULTY :  ◀ ${diffNames[state.aiDiff]} ▶`,
+        `ARCADE BGM :  ${audio.bgmEnabled ? 'ON' : 'OFF'}`
+      ];
+
+      ctx.fillStyle = 'rgba(8, 12, 24, 0.88)';
+      ctx.fillRect(VIRTUAL_W * 0.5 - 260, 278, 520, 296);
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.65)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(VIRTUAL_W * 0.5 - 260, 278, 520, 296);
+
+      items.forEach((txt, i) => {
+        const y = 304 + i * 62;
+        const active = i === state.menuCursor;
+        ctx.fillStyle = active ? 'rgba(250, 204, 21, 0.2)' : 'rgba(255,255,255,0.04)';
+        ctx.fillRect(VIRTUAL_W * 0.5 - 228, y, 456, 48);
+        ctx.strokeStyle = active ? '#facc15' : 'rgba(148,163,184,0.22)';
+        ctx.lineWidth = active ? 2.2 : 1;
+        ctx.strokeRect(VIRTUAL_W * 0.5 - 228, y, 456, 48);
+        ctx.font = '700 20px Orbitron, sans-serif';
+        ctx.fillStyle = active ? '#fef08a' : '#cbd5e1';
+        ctx.fillText(active ? `▶  ${txt}` : txt, VIRTUAL_W * 0.5, y + 31);
+      });
+
+      // Keyboard Footer
+      ctx.font = '700 16px Rajdhani, sans-serif';
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillText('KEYBOARD ONLY:  [W / S] or [UP / DOWN] Navigate   •   [ENTER / SPACE] Confirm   •   [M] Toggle BGM', VIRTUAL_W * 0.5, VIRTUAL_H - 28);
+    }
+
+    function drawCharSelect(ctx, t) {
+      drawArenaBackground(ctx, 0, t);
+      ctx.fillStyle = 'rgba(6, 9, 18, 0.82)';
+      ctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+
+      // Header Step Banner
+      ctx.textAlign = 'center';
+      ctx.font = '900 32px Orbitron, sans-serif';
+      ctx.fillStyle = state.selectStep === 0 ? '#38bdf8' : '#fb7185';
+      ctx.fillText(
+        state.selectStep === 0 ? 'STEP 1: SELECT YOUR FIGHTER (PLAYER 1)' : `STEP 2: SELECT YOUR OPPONENT (${state.mode === 'ai' ? 'CPU' : 'PLAYER 2'})`,
+        VIRTUAL_W * 0.5, 48
+      );
+      ctx.font = '600 15px Rajdhani, sans-serif';
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillText('[WASD / ARROWS] Move Cursor   •   [ENTER / SPACE] Lock In   •   [ESC] Back', VIRTUAL_W * 0.5, 72);
+
+      const p1Def = FIGHTERS[state.selectStep === 0 ? state.p1Cursor : state.p1Id];
+      const p2Def = FIGHTERS[state.selectStep === 1 ? state.p2Cursor : state.p2Cursor];
+
+      // Live Animated Full-Body Fighter Previews
+      drawFighterBody(ctx, 275, 420, 1, p1Def, getStancePose(p1Def.stance, t), 1.32, {});
+      drawFighterBody(ctx, 1005, 420, -1, p2Def, getStancePose(p2Def.stance, t), 1.32, {});
+
+      // VS Emblem
+      ctx.font = '900 44px Orbitron, sans-serif';
+      ctx.fillStyle = '#facc15';
+      ctx.fillText('VS', VIRTUAL_W * 0.5, 252);
+
+      // Detailed Fighter Stat Cards (Left = P1, Right = Opponent)
+      const drawStatCard = (x, def, sideLabel, lockedNotice) => {
+        ctx.fillStyle = 'rgba(10, 15, 28, 0.9)';
+        ctx.fillRect(x, 96, 310, 326);
+        ctx.strokeStyle = def.isHarshat ? '#facc15' : '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x, 96, 310, 326);
+
+        ctx.drawImage(PORTRAITS[def.id], x + 14, 110, 74, 74);
+        ctx.strokeStyle = def.accent; ctx.strokeRect(x + 14, 110, 74, 74);
+
+        ctx.textAlign = 'left';
+        ctx.font = '700 13px Rajdhani, sans-serif';
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillText(sideLabel, x + 98, 125);
+        ctx.font = '900 22px Orbitron, sans-serif';
+        ctx.fillStyle = def.isHarshat ? '#fde047' : '#fff';
+        ctx.fillText(def.name, x + 98, 152);
+        ctx.font = '700 14px Rajdhani, sans-serif';
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText(def.title, x + 98, 174);
+
+        // Stat bars
+        const stats = [
+          ['HP', def.hp, 1400, '#22c55e'],
+          ['ATK', def.atk, 100, '#ef4444'],
+          ['SPD', def.spd, 100, '#38bdf8'],
+          ['DEF', def.def, 100, '#facc15']
+        ];
+        stats.forEach(([lbl, val, max, col], i) => {
+          const sy = 204 + i * 28;
+          ctx.font = '700 13px Orbitron, sans-serif';
+          ctx.fillStyle = '#cbd5e1';
+          ctx.fillText(lbl, x + 16, sy + 11);
+          ctx.fillStyle = 'rgba(255,255,255,0.1)';
+          ctx.fillRect(x + 64, sy, 184, 12);
+          ctx.fillStyle = col;
+          ctx.fillRect(x + 64, sy, 184 * (val / max), 12);
+          ctx.textAlign = 'right';
+          ctx.fillStyle = '#fff';
+          ctx.fillText(String(val), x + 294, sy + 11);
+          ctx.textAlign = 'left';
+        });
+
+        ctx.font = '700 13px Rajdhani, sans-serif';
+        ctx.fillStyle = '#7dd3fc';
+        ctx.fillText(`SPECIAL [L]: ${def.specialName}`, x + 16, 336);
+        ctx.fillStyle = '#fde047';
+        ctx.fillText(`ULTIMATE [I]: ${def.ultimateName}`, x + 16, 358);
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText(`STYLE: ${def.style}`, x + 16, 380);
+
+        if (lockedNotice) {
+          ctx.fillStyle = '#f87171';
+          ctx.font = '700 13px Orbitron, sans-serif';
+          ctx.fillText('🔒 PASSWORD REQUIRED FOR P1', x + 16, 406);
+        }
+      };
+
+      drawStatCard(24, p1Def, 'YOUR FIGHTER (P1)', state.selectStep === 0 && p1Def.isHarshat && !state.harshatUnlocked);
+      drawStatCard(VIRTUAL_W - 334, p2Def, state.mode === 'ai' ? 'OPPONENT (CPU)' : 'OPPONENT (P2)', false);
+
+      // 10-Fighter Roster Grid (2 rows x 5 columns)
+      const cellW = 196, cellH = 112, gap = 14;
+      const startX = (VIRTUAL_W - (5 * cellW + 4 * gap)) * 0.5;
+      const startY = 456;
+
+      FIGHTERS.forEach((def, idx) => {
+        const col = idx % 5;
+        const row = Math.floor(idx / 5);
+        const x = startX + col * (cellW + gap);
+        const y = startY + row * (cellH + gap);
+
+        const isP1Cur = (state.selectStep === 0 && state.p1Cursor === idx) || (state.selectStep === 1 && state.p1Id === idx);
+        const isP2Cur = state.selectStep === 1 && state.p2Cursor === idx;
+        const locked = def.isHarshat && state.selectStep === 0 && !state.harshatUnlocked;
+
+        ctx.fillStyle = def.isHarshat ? 'rgba(65, 42, 8, 0.92)' : 'rgba(13, 19, 34, 0.92)';
+        ctx.fillRect(x, y, cellW, cellH);
+
+        ctx.drawImage(PORTRAITS[idx], x + 8, y + 10, 84, 92);
+
+        ctx.textAlign = 'left';
+        ctx.font = '900 16px Orbitron, sans-serif';
+        ctx.fillStyle = def.isHarshat ? '#fde047' : '#f8fafc';
+        ctx.fillText(def.name, x + 100, y + 36);
+        ctx.font = '600 13px Rajdhani, sans-serif';
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText(def.title, x + 100, y + 56);
+        ctx.fillStyle = '#22c55e';
+        ctx.fillText(`HP ${def.hp}`, x + 100, y + 78);
+
+        if (def.isHarshat) {
+          ctx.font = '700 11px Orbitron, sans-serif';
+          ctx.fillStyle = locked ? '#fb7185' : '#4ade80';
+          ctx.fillText(locked ? 'LOCKED (P1)' : 'KING READY', x + 100, y + 98);
+        }
+
+        // Border highlight
+        ctx.lineWidth = (isP1Cur || isP2Cur) ? 4 : (def.isHarshat ? 2.5 : 1.5);
+        ctx.strokeStyle = isP1Cur ? '#38bdf8' : (isP2Cur ? '#fb7185' : (def.isHarshat ? '#facc15' : 'rgba(148,163,184,0.35)'));
+        ctx.strokeRect(x, y, cellW, cellH);
+
+        if (isP1Cur) {
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillRect(x, y, 36, 20);
+          ctx.fillStyle = '#050814'; ctx.font = '900 12px Orbitron, sans-serif';
+          ctx.fillText('P1', x + 8, y + 14);
+        }
+        if (isP2Cur) {
+          ctx.fillStyle = '#fb7185';
+          ctx.fillRect(x + cellW - 42, y, 42, 20);
+          ctx.fillStyle = '#fff'; ctx.font = '900 12px Orbitron, sans-serif';
+          ctx.fillText(state.mode === 'ai' ? 'CPU' : 'P2', x + cellW - 36, y + 14);
+        }
+      });
+    }
+
+    // ---------------- 18. RENDER MATCH FRAME ----------------
+    function renderMatch(ctx, t) {
+      ctx.save();
+      // Screen shake on heavy hits
+      if (state.shakeMag > 0.2) {
+        ctx.translate((Math.random() - 0.5) * state.shakeMag, (Math.random() - 0.5) * state.shakeMag);
+      }
+
+      drawArenaBackground(ctx, state.camX, t);
+
+      // Camera transform for fighters, shadows, trails & impact VFX
+      ctx.save();
+      ctx.translate(VIRTUAL_W * 0.5, FLOOR_Y);
+      ctx.scale(state.camZoom, state.camZoom);
+      ctx.translate(-state.camX, 0);
+
+      // Ground shadows beneath both fighters
+      for (const f of state.fighters) {
+        const sScale = Math.max(0.45, 1 + f.y / 500);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+        ctx.beginPath();
+        ctx.ellipse(f.x, 4, 48 * sScale, 12 * sScale, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Motion trails
+      for (const tr of state.trails) {
+        ctx.fillStyle = tr.color;
+        ctx.globalAlpha = Math.max(0, tr.life / 0.16) * 0.55;
+        ctx.beginPath();
+        ctx.arc(tr.x, tr.y, tr.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Draw fighters (attacker on top)
+      const ordered = [...state.fighters].sort((a, b) => (a.state === 'attack' ? 1 : 0) - (b.state === 'attack' ? 1 : 0));
+      for (const f of ordered) {
+        const pose = computeFighterPose(f);
+        f.anchors = drawFighterBody(ctx, f.x, f.y, f.facing, f.def, pose, 1.12, {
+          blocking: f.state === 'block',
+          vx: f.vx,
+          meterFull: f.meter >= 100,
+          ultimateActive: f.state === 'attack' && f.currentMove === 'ultimate'
+        });
+      }
+
+      // Tekken-style glowing impact starbursts & shockwave rings
+      for (const p of state.particles) {
+        const a = Math.max(0, p.life / p.maxLife);
+        ctx.save();
+        ctx.globalAlpha = a;
+        if (p.ring) {
+          const r = p.size + (p.maxR - p.size) * (1 - a);
+          ctx.strokeStyle = p.color;
+          ctx.lineWidth = 4.5 * a;
+          ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.stroke();
+        } else {
+          ctx.fillStyle = p.color;
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.size * a, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Floating combat popups (COUNTER!, 3 HITS!, GUARD)
+      for (const pop of state.popups) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, pop.life * 1.4);
+        ctx.font = `900 ${pop.size}px Orbitron, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#000';
+        ctx.fillText(pop.text, pop.x + 2, pop.y + 2);
+        ctx.fillStyle = pop.color;
+        ctx.fillText(pop.text, pop.x, pop.y);
+        ctx.restore();
+      }
+
+      ctx.restore(); // end camera space
+
+      drawMatchHUD(ctx);
+      ctx.restore();
+    }
+
+    // ---------------- 19. RESPONSIVE CANVAS & MAIN 60 FPS LOOP ----------------
+    let canvas, ctx, lastTime = performance.now();
+
+    function resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = window.innerWidth, h = window.innerHeight;
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      canvas.style.width = w + 'px';
+      canvas.style.height = h + 'px';
+    }
+
+    function gameLoop(now) {
+      requestAnimationFrame(gameLoop);
+      const dt = Math.min(0.033, (now - lastTime) / 1000);
+      lastTime = now;
+      const t = now * 0.001;
+
+      if (state.screen === 'match') {
+        updateMatch(dt);
+      }
+
+      // Letterbox-fit crisp 1280x720 virtual resolution into any screen aspect ratio
+      const cw = canvas.width, ch = canvas.height;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = '#03050a';
+      ctx.fillRect(0, 0, cw, ch);
+
+      const scale = Math.min(cw / VIRTUAL_W, ch / VIRTUAL_H);
+      const offX = (cw - VIRTUAL_W * scale) * 0.5;
+      const offY = (ch - VIRTUAL_H * scale) * 0.5;
+
+      ctx.save();
+      ctx.translate(offX, offY);
+      ctx.scale(scale, scale);
+      ctx.beginPath();
+      ctx.rect(0, 0, VIRTUAL_W, VIRTUAL_H);
+      ctx.clip();
+
+      if (state.screen === 'menu') drawMainMenu(ctx, t);
+      else if (state.screen === 'select') drawCharSelect(ctx, t);
+      else if (state.screen === 'match') renderMatch(ctx, t);
+
+      ctx.restore();
+    }
+
+    window.onload = function () {
+      canvas = document.getElementById('game-canvas');
+      ctx = canvas.getContext('2d');
+      buildPortraits();
+      resizeCanvas();
+      window.addEventListener('resize', resizeCanvas);
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
