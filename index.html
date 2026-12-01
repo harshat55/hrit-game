@@ -3,22 +3,23 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#07080d" />
+  <meta name="theme-color" content="#0f172a" />
   <title>HRIT BCA SECTION B – 3D FIGHTING ARENA</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Rajdhani:wght@600;700&family=Inter:wght@500;700;800&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
     html, body {
       width: 100%; height: 100dvh; overflow: hidden;
-      background: #04060c; color: #f8fafc;
+      background: #0b111e; color: #f8fafc;
       font-family: 'Rajdhani', 'Inter', sans-serif;
+      touch-action: none;
     }
     #stage-wrap {
       position: fixed; inset: 0; width: 100%; height: 100dvh;
       display: flex; align-items: center; justify-content: center;
-      background: radial-gradient(circle at 50% 40%, #0f172a 0%, #03050a 100%);
+      background: radial-gradient(circle at 50% 40%, #1e293b 0%, #090d16 100%);
       overflow: hidden;
     }
     #canvas-container {
@@ -40,7 +41,7 @@
     }
     body.in-match #top-util-bar {
       top: 108px; right: auto; left: 50%; transform: translateX(-50%);
-      opacity: 0.85;
+      opacity: 0.88;
     }
     body.in-match .util-btn {
       height: 26px; min-width: 32px; padding: 0 9px; font-size: 0.66rem;
@@ -65,6 +66,147 @@
     }
     #btn-pause { display: none; }
     body.in-match #btn-pause { display: inline-flex; }
+
+    /* ---- MOBILE TOUCH CONTROLS ---- */
+    #mobile-controls {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      pointer-events: none;
+      display: none;
+    }
+    body.in-match #mobile-controls.active {
+      display: block;
+    }
+    #touch-joy-zone {
+      position: absolute;
+      left: max(18px, env(safe-area-inset-left, 18px));
+      bottom: max(54px, calc(env(safe-area-inset-bottom, 16px) + 38px));
+      width: 146px;
+      height: 146px;
+      pointer-events: auto;
+      touch-action: none;
+    }
+    #touch-joy-base {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(15,23,42,0.45) 0%, rgba(15,23,42,0.75) 100%);
+      border: 2px solid rgba(255, 255, 255, 0.28);
+      box-shadow: 0 6px 24px rgba(0,0,0,0.5), inset 0 0 14px rgba(255,255,255,0.08);
+      backdrop-filter: blur(4px);
+    }
+    #touch-joy-base::before {
+      content: '▲\A◀   •   ▶\A▼';
+      white-space: pre;
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 11px;
+      line-height: 36px;
+      color: rgba(255,255,255,0.28);
+      pointer-events: none;
+    }
+    #touch-joy-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 58px;
+      height: 58px;
+      margin-left: -29px;
+      margin-top: -29px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #f8fafc 0%, #94a3b8 65%, #475569 100%);
+      border: 2px solid #facc15;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.65);
+      transition: transform 0.04s linear;
+      pointer-events: none;
+    }
+    #touch-btn-pad {
+      position: absolute;
+      right: max(18px, env(safe-area-inset-right, 18px));
+      bottom: max(50px, calc(env(safe-area-inset-bottom, 16px) + 34px));
+      width: 215px;
+      height: 162px;
+      pointer-events: auto;
+      touch-action: none;
+    }
+    .t-btn {
+      position: absolute;
+      border-radius: 50%;
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 900;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid rgba(255,255,255,0.45);
+      box-shadow: 0 5px 16px rgba(0,0,0,0.55), inset 0 2px 6px rgba(255,255,255,0.28);
+      backdrop-filter: blur(4px);
+      touch-action: none;
+      transition: transform 0.06s, filter 0.06s;
+    }
+    .t-btn span {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      opacity: 0.9;
+      margin-top: -2px;
+    }
+    .t-btn.pressed {
+      transform: scale(0.89);
+      filter: brightness(1.3);
+    }
+    /* Ergonomic Arcade Diamond + Shoulder Layout */
+    #tbtn-punch {
+      width: 64px; height: 64px; left: 68px; bottom: 52px;
+      font-size: 18px;
+      background: radial-gradient(circle at 30% 30%, rgba(239,68,68,0.88), rgba(153,27,27,0.92));
+      border-color: #fca5a5;
+    }
+    #tbtn-kick {
+      width: 64px; height: 64px; right: 2px; bottom: 52px;
+      font-size: 18px;
+      background: radial-gradient(circle at 30% 30%, rgba(249,115,22,0.88), rgba(154,52,18,0.92));
+      border-color: #fdba74;
+    }
+    #tbtn-block {
+      width: 58px; height: 58px; left: 4px; bottom: 16px;
+      font-size: 13px;
+      background: radial-gradient(circle at 30% 30%, rgba(14,165,233,0.86), rgba(3,105,161,0.92));
+      border-color: #7dd3fc;
+    }
+    #tbtn-special {
+      width: 58px; height: 58px; left: 106px; bottom: 0px;
+      font-size: 13px;
+      background: radial-gradient(circle at 30% 30%, rgba(168,85,247,0.88), rgba(88,28,135,0.92));
+      border-color: #d8b4fe;
+    }
+    #tbtn-ult {
+      width: 56px; height: 56px; right: 16px; top: 0px;
+      font-size: 13px;
+      background: radial-gradient(circle at 30% 30%, rgba(100,116,139,0.75), rgba(30,41,59,0.88));
+      border-color: rgba(250,204,21,0.45);
+      opacity: 0.72;
+    }
+    #tbtn-ult.ready {
+      opacity: 1;
+      background: radial-gradient(circle at 30% 30%, rgba(250,204,21,0.95), rgba(180,83,9,0.95));
+      color: #090d16;
+      border-color: #fef08a;
+      box-shadow: 0 0 22px rgba(250,204,21,0.85);
+      animation: ultPulse 0.9s infinite alternate;
+    }
+    @keyframes ultPulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.08); }
+    }
 
     #pw-overlay, #controls-overlay {
       position: fixed; inset: 0; z-index: 50;
@@ -112,7 +254,25 @@
       <canvas id="three-canvas"></canvas>
       <canvas id="hud-canvas"></canvas>
     </div>
+
+    <!-- ON-SCREEN MOBILE TOUCH CONTROLS -->
+    <div id="mobile-controls" class="active">
+      <div id="touch-joy-zone">
+        <div id="touch-joy-base">
+          <div id="touch-joy-knob"></div>
+        </div>
+      </div>
+      <div id="touch-btn-pad">
+        <button id="tbtn-ult" class="t-btn" type="button">ULT<span>MAX</span></button>
+        <button id="tbtn-punch" class="t-btn" type="button">P<span>PUNCH</span></button>
+        <button id="tbtn-kick" class="t-btn" type="button">K<span>KICK</span></button>
+        <button id="tbtn-block" class="t-btn" type="button">BLK<span>GUARD</span></button>
+        <button id="tbtn-special" class="t-btn" type="button">SPC<span>35%</span></button>
+      </div>
+    </div>
+
     <div id="top-util-bar">
+      <button id="btn-touch-toggle" class="util-btn active" type="button" title="Toggle Touch Controls">🎮 PAD</button>
       <button id="btn-pause" class="util-btn" type="button" title="Pause Match [ESC]">⏸ PAUSE</button>
       <button id="btn-mute" class="util-btn" type="button" title="Toggle Sound [M]">🔊</button>
       <button id="btn-fs" class="util-btn" type="button" title="Fullscreen">⛶</button>
@@ -121,22 +281,22 @@
 
   <div id="controls-overlay">
     <div id="controls-box">
-      <div class="pw-kicker" style="color:#38bdf8;">KEYBOARD FIGHTING GUIDE</div>
-      <div class="pw-title" style="color:#f8fafc;font-size:1.35rem;">CONTROLS &amp; COMBOS</div>
+      <div class="pw-kicker" style="color:#38bdf8;">KEYBOARD & TOUCH FIGHTING GUIDE</div>
+      <div class="pw-title" style="color:#f8fafc;font-size:1.35rem;">CONTROLS & COMBOS</div>
       <div class="ctrl-sheet-grid">
         <div class="ctrl-sheet-card">
-          <h4>PLAYER 1 (VS CPU &amp; 2P)</h4>
-          <b>A / D</b> (or <b>◀ / ▶</b> in 1P): Move &amp; Double-Tap Dash<br>
-          <b>W / S</b> (or <b>▲ / ▼</b> in 1P): Jump / Crouch<br>
-          <b>J</b>: Punch (<b>Fwd+J</b> Heavy, <b>S+J</b> Rising Uppercut)<br>
-          <b>K</b>: Kick (<b>Fwd+K</b> Roundhouse, <b>S+K</b> Low Sweep)<br>
-          <b>L</b>: Special Attack (35% Meter)<br>
-          <b>U</b>: Block (Hold <b>S+U</b> to Block Low Sweeps)<br>
-          <b>I</b> (or <b>J+L</b>): Ultimate Finisher (100% Meter)
+          <h4>PLAYER 1 (KEYBOARD & MOBILE TOUCH)</h4>
+          <b>A / D</b> or <b>Joystick ◀/▶</b>: Move & Double-Tap Dash<br>
+          <b>W / S</b> or <b>Joystick ▲/▼</b>: Jump / Crouch<br>
+          <b>J</b> / <b>[P]</b>: Punch (<b>Fwd+P</b> Heavy, <b>Down+P</b> Uppercut)<br>
+          <b>K</b> / <b>[K]</b>: Kick (<b>Fwd+K</b> Roundhouse, <b>Down+K</b> Low Sweep)<br>
+          <b>L</b> / <b>[SPC]</b>: Special Attack (35% Meter)<br>
+          <b>U</b> / <b>[BLK]</b>: Block (Hold <b>Down+BLK</b> for Low Sweeps)<br>
+          <b>I</b> / <b>[ULT]</b>: Ultimate Finisher (100% Meter)
         </div>
         <div class="ctrl-sheet-card">
-          <h4>PLAYER 2 (2P LOCAL)</h4>
-          <b>◀ / ▶</b>: Move &amp; Double-Tap Dash<br>
+          <h4>PLAYER 2 (2P LOCAL KEYBOARD)</h4>
+          <b>◀ / ▶</b>: Move & Double-Tap Dash<br>
           <b>▲ / ▼</b>: Jump / Crouch<br>
           <b>Numpad 1</b>: Punch (Fwd Heavy, Down Upper)<br>
           <b>Numpad 2</b>: Kick (Fwd Heavy, Down Sweep)<br>
@@ -144,10 +304,10 @@
           <b>Numpad 5</b>: Ultimate Finisher
         </div>
         <div class="ctrl-sheet-card" style="grid-column: 1 / -1;">
-          <h4>TEKKEN-STYLE COMBO CHAINS &amp; DEFENSE</h4>
-          <b>Chain Combos:</b> <b>J → J → K → K</b> &nbsp;|&nbsp; <b>J → J → L</b> &nbsp;|&nbsp; <b>K → Fwd+K</b><br>
-          <b>Guard Rules:</b> Standing <b>U</b> blocks High &amp; Mid strikes. Hold <b>S + U</b> to block Low Sweeps!<br>
-          <b>Menus:</b> Arrow Keys or WASD to navigate • <b>ENTER / SPACE</b> Confirm • <b>ESC</b> Pause / Back.
+          <h4>TEKKEN-STYLE COMBO CHAINS & DEFENSE</h4>
+          <b>Chain Combos:</b> <b>P → P → K → K</b>  |  <b>P → P → SPC</b>  |  <b>K → Fwd+K</b><br>
+          <b>Guard Rules:</b> Standing <b>BLK / U</b> blocks High & Mid strikes. Hold <b>Down + BLK</b> to block Low Sweeps!<br>
+          <b>Menus:</b> Tap directly on screen or use Arrow Keys / WASD + <b>ENTER</b>.
         </div>
       </div>
       <button id="controls-close-btn" class="pw-act-btn unlock" style="width:100%;" type="button">CLOSE [ESC / ENTER]</button>
@@ -188,8 +348,7 @@
 
   <script>
     /* =========================================================================
-       HRIT BCA SECTION B – 3D FIGHTING ARENA (Three.js Edition)
-       Tekken 3-Inspired 3D Arena | 14 Articulated 3D Fighters | Keyboard Combat
+       HRIT BCA SECTION B – 3D FIGHTING ARENA (Natural Environment + Touch Pad)
        ========================================================================= */
     const VIRTUAL_W = 1280;
     const VIRTUAL_H = 720;
@@ -197,7 +356,7 @@
     const STAGE_RIGHT = 680;
     const GRAVITY = 2550;
     const TOTAL_FIGHTERS = 14;
-    const WORLD_SCALE = 0.01; // 100 game units = 1 meter in 3D
+    const WORLD_SCALE = 0.01;
 
     // ---- AUDIO ENGINE ----
     class ArcadeAudio {
@@ -444,9 +603,7 @@
       ultimate:    { name: 'ULTIMATE',         startup: 12, active: 14, recovery: 22, dmg: 265, hitstun: 36, blockstun: 20, kbX: 680, kbY: -540, rangeX: 220, rangeY: 126, height: 'mid',  heavy: true,  knockdown: true, cost: 100, lunge: 620, pose: 'ultimate', trailBone: 'fHand', isUltimate: true, cancelTo: [] }
     };
 
-    // ---- 3D SKELETAL POSES (Three.js right-handed space, fighter facing +X) ----
-    // torsoPitch: negative = lean forward; torsoYaw: + = twist rear shoulder forward, - = twist front shoulder forward
-    // armPitch: + = swing forward/up; elbow: + = bend forward; hipPitch: + = leg forward; knee: - = bend back
+    // ---- 3D SKELETAL POSES ----
     const POSES_3D = {
       idle_base: {
         pelvisY: 0, pelvisYaw: 0.28, torsoPitch: -0.1, torsoYaw: 0.08, torsoRoll: 0, headPitch: 0.06, headYaw: -0.25,
@@ -701,14 +858,14 @@
     }
 
     // =========================================================================
-    // THREE.JS 3D ENGINE (ARENA, PROCEDURAL PBR TEXTURES, 3D FIGHTERS & VFX)
+    // THREE.JS 3D ENGINE (NATURAL CAMPUS COURTYARD + REALISTIC PBR TEXTURES)
     // =========================================================================
     const G3D = {
       ok: false,
       renderer: null, scene: null, camera: null,
       arenaGroup: null, menuGroup: null, selectGroup: null, matchGroup: null,
       textures: {},
-      crowd: [], beams: [], embers3D: [], flashLights: [],
+      crowd: [], clouds: [], embers3D: [],
       p1Spot: null, p2Spot: null, mainLight: null,
       vfxParticles: [], vfxRings: [], vfxTrails: [],
       matchRigs: [null, null],
@@ -719,45 +876,58 @@
     };
 
     function createProceduralTextures() {
-      // 1. Arena Floor Color + Bump + Roughness
+      // 1. Natural Weathered Stone & Terracotta Courtyard Tiles
       const fc = document.createElement('canvas'); fc.width = 1024; fc.height = 1024;
       const fctx = fc.getContext('2d');
-      fctx.fillStyle = '#111827'; fctx.fillRect(0, 0, 1024, 1024);
-      // Grid tiles & metallic grain
+      fctx.fillStyle = '#47423c'; fctx.fillRect(0, 0, 1024, 1024);
+
+      const tileColors = ['#575049', '#615a52', '#4f4942', '#696158'];
       for (let y = 0; y < 1024; y += 64) {
         for (let x = 0; x < 1024; x += 64) {
-          const shade = ((x + y) / 64) % 2 === 0 ? '#182235' : '#121b2b';
-          fctx.fillStyle = shade; fctx.fillRect(x + 2, y + 2, 60, 60);
-          fctx.strokeStyle = 'rgba(56, 189, 248, 0.14)'; fctx.lineWidth = 1.5;
+          const idx = ((x / 64) * 3 + (y / 64) * 7) % tileColors.length;
+          fctx.fillStyle = tileColors[idx];
+          fctx.fillRect(x + 2, y + 2, 60, 60);
+          // Subtle mortar bevel
+          fctx.strokeStyle = 'rgba(28, 25, 23, 0.65)';
+          fctx.lineWidth = 2;
           fctx.strokeRect(x + 1, y + 1, 62, 62);
+          fctx.strokeStyle = 'rgba(255, 248, 235, 0.08)';
+          fctx.lineWidth = 1;
+          fctx.strokeRect(x + 3, y + 3, 58, 58);
         }
       }
-      // Noise scuff grain
-      for (let i = 0; i < 4500; i++) {
-        fctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.06)';
-        fctx.fillRect(Math.random() * 1024, Math.random() * 1024, 3 + Math.random() * 6, 2);
+      // Natural stone grain, dust & scuff marks
+      for (let i = 0; i < 9500; i++) {
+        fctx.fillStyle = Math.random() > 0.45 ? 'rgba(255, 245, 230, 0.04)' : 'rgba(20, 18, 15, 0.07)';
+        fctx.fillRect(Math.random() * 1024, Math.random() * 1024, 2 + Math.random() * 5, 2 + Math.random() * 4);
       }
-      // Central HRIT BCA emblem ring
+      // Painted Carved Stone Arena Ring (Natural Gold & Ochre Inlay)
       fctx.save(); fctx.translate(512, 512);
-      const rg = fctx.createRadialGradient(0, 0, 40, 0, 0, 260);
-      rg.addColorStop(0, 'rgba(250, 204, 21, 0.16)'); rg.addColorStop(0.65, 'rgba(56, 189, 248, 0.12)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
-      fctx.fillStyle = rg; fctx.beginPath(); fctx.arc(0, 0, 260, 0, Math.PI * 2); fctx.fill();
-      fctx.strokeStyle = 'rgba(250, 204, 21, 0.62)'; fctx.lineWidth = 10; fctx.beginPath(); fctx.arc(0, 0, 210, 0, Math.PI * 2); fctx.stroke();
-      fctx.strokeStyle = 'rgba(56, 189, 248, 0.55)'; fctx.lineWidth = 4; fctx.beginPath(); fctx.arc(0, 0, 172, 0, Math.PI * 2); fctx.stroke();
-      fctx.font = '900 38px Orbitron, sans-serif'; fctx.textAlign = 'center'; fctx.fillStyle = 'rgba(253, 224, 71, 0.45)';
-      fctx.fillText('HRIT BCA', 0, -8);
-      fctx.font = '700 24px Rajdhani, sans-serif'; fctx.fillStyle = 'rgba(125, 211, 252, 0.45)';
-      fctx.fillText('SECTION B • ARENA', 0, 28);
+      const rg = fctx.createRadialGradient(0, 0, 30, 0, 0, 250);
+      rg.addColorStop(0, 'rgba(217, 169, 90, 0.14)');
+      rg.addColorStop(0.7, 'rgba(120, 113, 108, 0.08)');
+      rg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      fctx.fillStyle = rg; fctx.beginPath(); fctx.arc(0, 0, 250, 0, Math.PI * 2); fctx.fill();
+      fctx.strokeStyle = 'rgba(217, 178, 108, 0.55)'; fctx.lineWidth = 10; fctx.beginPath(); fctx.arc(0, 0, 212, 0, Math.PI * 2); fctx.stroke();
+      fctx.strokeStyle = 'rgba(245, 240, 230, 0.32)'; fctx.lineWidth = 4; fctx.beginPath(); fctx.arc(0, 0, 178, 0, Math.PI * 2); fctx.stroke();
+      fctx.font = '900 36px Orbitron, sans-serif'; fctx.textAlign = 'center'; fctx.fillStyle = 'rgba(235, 215, 175, 0.42)';
+      fctx.fillText('HRIT BCA', 0, -6);
+      fctx.font = '700 22px Rajdhani, sans-serif'; fctx.fillStyle = 'rgba(214, 211, 209, 0.42)';
+      fctx.fillText('SECTION B • COURTYARD ARENA', 0, 26);
       fctx.restore();
 
       const floorColor = new THREE.CanvasTexture(fc);
       floorColor.anisotropy = 8;
 
-      // Floor Bump map
+      // Stone Tile Bump Map
       const fb = document.createElement('canvas'); fb.width = 512; fb.height = 512;
       const fbctx = fb.getContext('2d');
-      fbctx.fillStyle = '#808080'; fbctx.fillRect(0, 0, 512, 512);
-      fbctx.strokeStyle = '#303030'; fbctx.lineWidth = 3;
+      fbctx.fillStyle = '#888888'; fbctx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 4000; i++) {
+        fbctx.fillStyle = Math.random() > 0.5 ? '#9c9c9c' : '#727272';
+        fbctx.fillRect(Math.random() * 512, Math.random() * 512, 3, 3);
+      }
+      fbctx.strokeStyle = '#262626'; fbctx.lineWidth = 4;
       for (let i = 0; i <= 512; i += 32) {
         fbctx.beginPath(); fbctx.moveTo(i, 0); fbctx.lineTo(i, 512); fbctx.stroke();
         fbctx.beginPath(); fbctx.moveTo(0, i); fbctx.lineTo(512, i); fbctx.stroke();
@@ -765,7 +935,34 @@
       const floorBump = new THREE.CanvasTexture(fb);
       floorBump.wrapS = floorBump.wrapT = THREE.RepeatWrapping;
 
-      // 2. Fabric / Tactical Micro-Bump
+      // Natural Grass Turf Texture
+      const gc = document.createElement('canvas'); gc.width = 512; gc.height = 512;
+      const gctx = gc.getContext('2d');
+      gctx.fillStyle = '#2d4a22'; gctx.fillRect(0, 0, 512, 512);
+      const grassShades = ['#365929', '#253d1c', '#3f6630', '#487036'];
+      for (let i = 0; i < 14000; i++) {
+        gctx.fillStyle = grassShades[i % grassShades.length];
+        gctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 5);
+      }
+      const grassTex = new THREE.CanvasTexture(gc);
+      grassTex.wrapS = grassTex.wrapT = THREE.RepeatWrapping;
+      grassTex.repeat.set(18, 18);
+
+      // Sunset / Golden Hour Sky Dome Texture
+      const skyC = document.createElement('canvas'); skyC.width = 512; skyC.height = 512;
+      const skCtx = skyC.getContext('2d');
+      const skGrad = skCtx.createLinearGradient(0, 0, 0, 512);
+      skGrad.addColorStop(0.0, '#16294a');
+      skGrad.addColorStop(0.32, '#2c4c7e');
+      skGrad.addColorStop(0.50, '#7c5c78');
+      skGrad.addColorStop(0.62, '#d97742');
+      skGrad.addColorStop(0.70, '#f59e0b');
+      skGrad.addColorStop(0.78, '#fde68a');
+      skGrad.addColorStop(1.0, '#292524');
+      skCtx.fillStyle = skGrad; skCtx.fillRect(0, 0, 512, 512);
+      const skyTex = new THREE.CanvasTexture(skyC);
+
+      // Fabric / Tactical Micro-Bump
       const fab = document.createElement('canvas'); fab.width = 256; fab.height = 256;
       const fabCtx = fab.getContext('2d');
       fabCtx.fillStyle = '#808080'; fabCtx.fillRect(0, 0, 256, 256);
@@ -779,32 +976,37 @@
       fabricBump.wrapS = fabricBump.wrapT = THREE.RepeatWrapping;
       fabricBump.repeat.set(4, 4);
 
-      // 3. HRIT Campus Building Facade + Marquee Texture
+      // Realistic Brick & Sandstone HRIT Campus Building Facade
       const bc = document.createElement('canvas'); bc.width = 1024; bc.height = 512;
       const bctx = bc.getContext('2d');
-      bctx.fillStyle = '#0c1324'; bctx.fillRect(0, 0, 1024, 512);
-      bctx.fillStyle = '#15203b'; bctx.fillRect(300, 36, 424, 476);
-      bctx.strokeStyle = '#38bdf8'; bctx.lineWidth = 4; bctx.strokeRect(300, 36, 424, 476);
+      bctx.fillStyle = '#8c4a38'; bctx.fillRect(0, 0, 1024, 512); // Terracotta brick
+      // Brick texture lines
+      bctx.fillStyle = 'rgba(45, 20, 14, 0.22)';
+      for (let by = 0; by < 512; by += 12) bctx.fillRect(0, by, 1024, 2);
+      // Sandstone central atrium pillars
+      bctx.fillStyle = '#d6c7b2'; bctx.fillRect(290, 28, 444, 484);
+      bctx.fillStyle = '#bfa98e'; bctx.fillRect(306, 44, 412, 468);
+      // Sunset-reflecting glass windows
       for (let r = 0; r < 4; r++) {
         for (let c = 0; c < 12; c++) {
           if (r === 0 && c >= 4 && c <= 7) continue;
           const wx = 34 + c * 82, wy = 110 + r * 86;
           const lit = ((c * 5 + r * 3) % 3) !== 0;
-          bctx.fillStyle = lit ? 'rgba(253, 224, 71, 0.45)' : 'rgba(15, 23, 42, 0.9)';
+          bctx.fillStyle = lit ? '#f6ad55' : '#2d3748';
           bctx.fillRect(wx, wy, 52, 44);
-          bctx.strokeStyle = 'rgba(148, 163, 184, 0.35)'; bctx.lineWidth = 2; bctx.strokeRect(wx, wy, 52, 44);
+          bctx.strokeStyle = '#e2e8f0'; bctx.lineWidth = 3; bctx.strokeRect(wx, wy, 52, 44);
         }
       }
-      // Glowing Neon Signboard
-      bctx.fillStyle = '#050812'; bctx.fillRect(262, 54, 500, 82);
-      bctx.strokeStyle = '#facc15'; bctx.lineWidth = 5; bctx.strokeRect(262, 54, 500, 82);
-      bctx.font = '900 28px Orbitron, sans-serif'; bctx.textAlign = 'center'; bctx.fillStyle = '#fde047';
-      bctx.fillText('HRIT BCA FIGHTING ARENA', 512, 96);
-      bctx.font = '700 16px Rajdhani, sans-serif'; bctx.fillStyle = '#38bdf8';
+      // Architectural Campus Header Plaque
+      bctx.fillStyle = '#1e293b'; bctx.fillRect(262, 54, 500, 82);
+      bctx.strokeStyle = '#d97706'; bctx.lineWidth = 5; bctx.strokeRect(262, 54, 500, 82);
+      bctx.font = '900 28px Orbitron, sans-serif'; bctx.textAlign = 'center'; bctx.fillStyle = '#fef3c7';
+      bctx.fillText('HRIT UNIVERSITY • BCA', 512, 96);
+      bctx.font = '700 16px Rajdhani, sans-serif'; bctx.fillStyle = '#fdba74';
       bctx.fillText('SCHOOL OF COMPUTER APPLICATIONS • SECTION B', 512, 122);
       const buildingTex = new THREE.CanvasTexture(bc);
 
-      // 4. Radial Glow Sprite Texture
+      // Radial Glow Sprite Texture
       const sc = document.createElement('canvas'); sc.width = 128; sc.height = 128;
       const sctx = sc.getContext('2d');
       const sg = sctx.createRadialGradient(64, 64, 2, 64, 64, 62);
@@ -814,7 +1016,7 @@
       sctx.fillStyle = sg; sctx.fillRect(0, 0, 128, 128);
       const sparkTex = new THREE.CanvasTexture(sc);
 
-      G3D.textures = { floorColor, floorBump, fabricBump, buildingTex, sparkTex };
+      G3D.textures = { floorColor, floorBump, grassTex, skyTex, fabricBump, buildingTex, sparkTex };
     }
 
     function init3DScene() {
@@ -825,14 +1027,14 @@
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.05;
+      renderer.toneMappingExposure = 1.08;
       renderer.outputEncoding = THREE.sRGBEncoding;
 
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color('#040712');
-      scene.fog = new THREE.FogExp2('#050816', 0.025);
+      scene.background = new THREE.Color('#2c446b');
+      scene.fog = new THREE.FogExp2('#6b5b6e', 0.016);
 
-      const camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.1, 120);
+      const camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.1, 140);
       camera.position.copy(G3D.camPos);
       camera.lookAt(G3D.camLook);
 
@@ -859,124 +1061,126 @@
       G3D.arenaGroup = arena;
       scene.add(arena);
 
-      // Dramatic Night Stadium Lighting (Tekken 3 atmosphere)
-      const hemi = new THREE.HemisphereLight(0x4b6ba8, 0x0c111d, 0.52);
+      // Natural Golden-Hour Sky & Earth Hemisphere Lighting
+      const hemi = new THREE.HemisphereLight(0x93c5fd, 0x4a3f35, 0.85);
       arena.add(hemi);
 
-      const mainLight = new THREE.DirectionalLight(0xfff1d6, 1.32);
-      mainLight.position.set(3.5, 11.5, 8.0);
+      // Warm Setting Sun Key Light with Soft Real Shadows
+      const mainLight = new THREE.DirectionalLight(0xffedd5, 1.65);
+      mainLight.position.set(-6.5, 11.5, 8.5);
       mainLight.castShadow = true;
       mainLight.shadow.mapSize.set(1024, 1024);
       mainLight.shadow.camera.near = 1;
-      mainLight.shadow.camera.far = 32;
-      mainLight.shadow.camera.left = -9;
-      mainLight.shadow.camera.right = 9;
+      mainLight.shadow.camera.far = 34;
+      mainLight.shadow.camera.left = -9.5;
+      mainLight.shadow.camera.right = 9.5;
       mainLight.shadow.camera.top = 7;
       mainLight.shadow.camera.bottom = -7;
-      mainLight.shadow.bias = -0.0007;
+      mainLight.shadow.bias = -0.0006;
       arena.add(mainLight);
       G3D.mainLight = mainLight;
 
-      // Tekken-style cyan & gold rim lights for crisp 3D silhouettes
-      const rimL = new THREE.DirectionalLight(0x38bdf8, 1.15);
-      rimL.position.set(-9, 5, -5);
+      // Subtle Cool Sky Rim Light & Warm Sunset Rim Light (natural separation, no harsh neon)
+      const rimL = new THREE.DirectionalLight(0xbae6fd, 0.65);
+      rimL.position.set(-9, 6, -6);
       arena.add(rimL);
 
-      const rimR = new THREE.DirectionalLight(0xfacc15, 1.1);
+      const rimR = new THREE.DirectionalLight(0xfdba74, 0.78);
       rimR.position.set(9, 5, -5);
       arena.add(rimR);
 
-      // Overhead arena spotlights tracking fighters
-      const p1Spot = new THREE.SpotLight(0x38bdf8, 1.65, 18, Math.PI * 0.2, 0.6, 1.2);
-      p1Spot.position.set(-3, 8.5, 2.5);
+      // Soft Overhead Warm Spotlights tracking fighters
+      const p1Spot = new THREE.SpotLight(0xfff7ed, 0.9, 18, Math.PI * 0.24, 0.75, 1.2);
+      p1Spot.position.set(-3, 8.5, 2.8);
       arena.add(p1Spot, p1Spot.target);
       G3D.p1Spot = p1Spot;
 
-      const p2Spot = new THREE.SpotLight(0xfb7185, 1.65, 18, Math.PI * 0.2, 0.6, 1.2);
-      p2Spot.position.set(3, 8.5, 2.5);
+      const p2Spot = new THREE.SpotLight(0xffedd5, 0.9, 18, Math.PI * 0.24, 0.75, 1.2);
+      p2Spot.position.set(3, 8.5, 2.8);
       arena.add(p2Spot, p2Spot.target);
       G3D.p2Spot = p2Spot;
 
-      // Sky dome gradient backdrop
-      const skyGeo = new THREE.SphereGeometry(55, 24, 16);
-      const skyMat = new THREE.MeshBasicMaterial({ color: 0x091124, side: THREE.BackSide });
+      // Natural Sunset Sky Dome
+      const skyGeo = new THREE.SphereGeometry(62, 28, 18);
+      const skyMat = new THREE.MeshBasicMaterial({ map: G3D.textures.skyTex, side: THREE.BackSide, fog: false });
       arena.add(new THREE.Mesh(skyGeo, skyMat));
 
-      // Moon / Stadium Halo
-      const moon = new THREE.Mesh(new THREE.CircleGeometry(2.8, 32), new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.14 }));
-      moon.position.set(-9, 13, -32);
-      arena.add(moon);
+      // Warm Golden Sun Disc in Sky
+      const sunDisc = new THREE.Mesh(new THREE.CircleGeometry(3.4, 32), new THREE.MeshBasicMaterial({ color: 0xfef3c7, transparent: true, opacity: 0.72, fog: false }));
+      sunDisc.position.set(-14, 11.5, -38);
+      arena.add(sunDisc);
 
-      // Outer Courtyard Ground
-      const groundMat = new THREE.MeshStandardMaterial({ color: 0x070b14, roughness: 0.92, metalness: 0.1 });
-      const ground = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), groundMat);
+      // Soft Drifting Clouds
+      const cloudMat = new THREE.MeshLambertMaterial({ color: 0xfed7aa, transparent: true, opacity: 0.55 });
+      for (let i = 0; i < 8; i++) {
+        const cl = new THREE.Group();
+        for (let b = 0; b < 3; b++) {
+          const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(1.1 + (b % 2) * 0.5, 1), cloudMat);
+          puff.scale.set(1.6, 0.55, 0.9);
+          puff.position.set((b - 1) * 1.1, (b % 2) * 0.25, 0);
+          cl.add(puff);
+        }
+        cl.position.set(-22 + i * 6.5, 11 + (i % 3) * 1.6, -26 - (i % 2) * 5);
+        arena.add(cl);
+        G3D.clouds.push({ group: cl, speed: 0.25 + (i % 3) * 0.1 });
+      }
+
+      // Lush Campus Grass Field surrounding the stone arena
+      const grassMat = new THREE.MeshStandardMaterial({ map: G3D.textures.grassTex, roughness: 0.92, metalness: 0.02 });
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(110, 110), grassMat);
       ground.rotation.x = -Math.PI / 2;
       ground.position.y = -0.36;
       ground.receiveShadow = true;
       arena.add(ground);
 
-      // Elevated Fighting Stage Deck
+      // Elevated Natural Stone Fighting Courtyard Deck
       const deckMat = new THREE.MeshStandardMaterial({
         map: G3D.textures.floorColor,
         bumpMap: G3D.textures.floorBump,
-        bumpScale: 0.015,
-        roughness: 0.42,
-        metalness: 0.35
+        bumpScale: 0.024,
+        roughness: 0.78,
+        metalness: 0.06
       });
       const deck = new THREE.Mesh(new THREE.BoxGeometry(17.5, 0.36, 8.8), deckMat);
       deck.position.set(0, -0.18, 0);
       deck.receiveShadow = true;
       arena.add(deck);
 
-      // Lower Stepped Base Apron
-      const apronMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.65, metalness: 0.4 });
+      // Lower Sandstone Base Curb
+      const apronMat = new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.85, metalness: 0.05 });
       const apron = new THREE.Mesh(new THREE.BoxGeometry(18.6, 0.22, 9.8), apronMat);
       apron.position.set(0, -0.35, 0);
       apron.receiveShadow = true;
       arena.add(apron);
 
-      // Glowing Perimeter Trim Strips
-      const neonCyan = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
-      const neonGold = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
-      const frontStrip = new THREE.Mesh(new THREE.BoxGeometry(17.6, 0.05, 0.08), neonCyan);
+      // Natural Carved Stone Border Trims (replacing neon strips)
+      const stoneTrim = new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.72, metalness: 0.08 });
+      const goldBoundary = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.65, metalness: 0.15 });
+      const frontStrip = new THREE.Mesh(new THREE.BoxGeometry(17.6, 0.06, 0.14), stoneTrim);
       frontStrip.position.set(0, 0.01, 4.4);
-      const backStrip = new THREE.Mesh(new THREE.BoxGeometry(17.6, 0.05, 0.08), neonCyan);
+      const backStrip = new THREE.Mesh(new THREE.BoxGeometry(17.6, 0.06, 0.14), stoneTrim);
       backStrip.position.set(0, 0.01, -4.4);
-      const leftBound = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.04, 8.6), neonGold);
+      const leftBound = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.03, 8.6), goldBoundary);
       leftBound.position.set(-7.15, 0.01, 0);
-      const rightBound = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.04, 8.6), neonGold);
+      const rightBound = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.03, 8.6), goldBoundary);
       rightBound.position.set(7.15, 0.01, 0);
       arena.add(frontStrip, backStrip, leftBound, rightBound);
 
-      // 4 Corner Floodlight Pillars
-      const pillarMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.7 });
-      [[-8.4, -4.1], [8.4, -4.1], [-8.4, 4.1], [8.4, 4.1]].forEach(([px, pz], idx) => {
-        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 5.4, 12), pillarMat);
-        p.position.set(px, 2.7, pz);
+      // 4 Classic Campus Heritage Lamp Pillars
+      const pillarMat = new THREE.MeshStandardMaterial({ color: 0x44403c, roughness: 0.75, metalness: 0.25 });
+      const lanternMat = new THREE.MeshBasicMaterial({ color: 0xfef3c7 });
+      [[-8.4, -4.1], [8.4, -4.1], [-8.4, 4.1], [8.4, 4.1]].forEach(([px, pz]) => {
+        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.22, 4.8, 12), pillarMat);
+        p.position.set(px, 2.4, pz);
         p.castShadow = true;
         arena.add(p);
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.28, 0.45), new THREE.MeshBasicMaterial({ color: idx % 2 === 0 ? 0x38bdf8 : 0xfacc15 }));
-        cap.position.set(px, 5.45, pz);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.24, 0.36, 8), lanternMat);
+        cap.position.set(px, 4.95, pz);
         arena.add(cap);
       });
 
-      // Volumetric Light Cones
-      [-4.2, 4.2].forEach((bx, idx) => {
-        const coneGeo = new THREE.ConeGeometry(3.2, 12, 24, 1, true);
-        const coneMat = new THREE.MeshBasicMaterial({
-          color: idx === 0 ? 0x38bdf8 : 0xfacc15,
-          transparent: true, opacity: 0.075, side: THREE.DoubleSide,
-          depthWrite: false, blending: THREE.AdditiveBlending
-        });
-        const cone = new THREE.Mesh(coneGeo, coneMat);
-        cone.position.set(bx, 5.8, -1.8);
-        cone.rotation.z = idx === 0 ? 0.22 : -0.22;
-        arena.add(cone);
-        G3D.beams.push({ mesh: cone, baseRot: cone.rotation.z, speed: idx === 0 ? 0.55 : -0.48 });
-      });
-
-      // Safety Barricade Rails behind stage
-      const railMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.65 });
+      // Wooden & Iron Campus Courtyard Fence Rails behind stage
+      const railMat = new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.7, metalness: 0.35 });
       const railTop = new THREE.Mesh(new THREE.BoxGeometry(18, 0.09, 0.09), railMat);
       railTop.position.set(0, 0.85, -4.65);
       arena.add(railTop);
@@ -986,16 +1190,15 @@
         arena.add(post);
       }
 
-      // Animated 3D Spectators along the back & sides
-      const crowdBodyMat = new THREE.MeshStandardMaterial({ color: 0x0b1220, roughness: 0.85 });
-      const crowdHeadMat = new THREE.MeshStandardMaterial({ color: 0x162033, roughness: 0.75 });
-      const crowdAccentColors = [0x1d4ed8, 0x991b1b, 0x0f766e, 0x6d28d9, 0xb45309];
+      // Animated College Students / Spectators cheering around courtyard
+      const crowdSkinMat = new THREE.MeshStandardMaterial({ color: 0xc68c65, roughness: 0.65 });
+      const shirtColors = [0x1e3a8a, 0x991b1b, 0x065f46, 0x92400e, 0x374151, 0xf8fafc];
       for (let i = 0; i < 36; i++) {
         const spec = new THREE.Group();
-        const col = crowdAccentColors[i % crowdAccentColors.length];
-        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.52, 0.22), i % 4 === 0 ? new THREE.MeshStandardMaterial({ color: col, roughness: 0.82 }) : crowdBodyMat);
+        const col = shirtColors[i % shirtColors.length];
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.52, 0.22), new THREE.MeshStandardMaterial({ color: col, roughness: 0.8 }));
         torso.position.y = 0.26;
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.125, 8, 8), crowdHeadMat);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.125, 8, 8), crowdSkinMat);
         head.position.y = 0.64;
         spec.add(torso, head);
         const cx = -9.6 + i * 0.55 + (Math.random() - 0.5) * 0.15;
@@ -1005,76 +1208,66 @@
         G3D.crowd.push({ group: spec, baseY: 0, phase: Math.random() * Math.PI * 2, speed: 3.5 + Math.random() * 3 });
       }
 
-      // Camera flash bursts in crowd
-      for (let i = 0; i < 4; i++) {
-        const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 0.45), new THREE.MeshBasicMaterial({
-          map: G3D.textures.sparkTex, color: 0xffffff, transparent: true, opacity: 0,
-          depthWrite: false, blending: THREE.AdditiveBlending
-        }));
-        fl.position.set(-7 + i * 4.5, 1.0, -5.0);
-        arena.add(fl);
-        G3D.flashLights.push({ mesh: fl, timer: Math.random() * 4 });
-      }
-
-      // HRIT BCA Campus Building Backdrop
+      // HRIT Campus Brick & Sandstone Building Backdrop
       const bldgMat = new THREE.MeshStandardMaterial({
         map: G3D.textures.buildingTex,
-        emissiveMap: G3D.textures.buildingTex,
-        emissive: new THREE.Color(0x94a3b8),
-        emissiveIntensity: 0.22,
-        roughness: 0.82, metalness: 0.18
+        roughness: 0.82, metalness: 0.08
       });
-      const bldg = new THREE.Mesh(new THREE.BoxGeometry(20, 9.6, 2.2), bldgMat);
-      bldg.position.set(0, 4.4, -12.5);
+      const bldg = new THREE.Mesh(new THREE.BoxGeometry(21, 9.8, 2.2), bldgMat);
+      bldg.position.set(0, 4.5, -13.0);
+      bldg.receiveShadow = true;
       arena.add(bldg);
 
-      // Dedicated Glowing Neon HRIT BCA Stadium Signboard (clearly visible in combat!)
+      // Architectural Campus Tournament Banner
       const signC = document.createElement('canvas'); signC.width = 1024; signC.height = 192;
       const sgn = signC.getContext('2d');
-      sgn.fillStyle = '#060a14'; sgn.fillRect(0, 0, 1024, 192);
-      sgn.strokeStyle = '#facc15'; sgn.lineWidth = 8; sgn.strokeRect(8, 8, 1008, 176);
-      sgn.strokeStyle = '#38bdf8'; sgn.lineWidth = 3; sgn.strokeRect(18, 18, 988, 156);
+      sgn.fillStyle = '#1c1917'; sgn.fillRect(0, 0, 1024, 192);
+      sgn.strokeStyle = '#d97706'; sgn.lineWidth = 8; sgn.strokeRect(8, 8, 1008, 176);
+      sgn.strokeStyle = '#f5f5f4'; sgn.lineWidth = 2; sgn.strokeRect(18, 18, 988, 156);
       sgn.textAlign = 'center';
-      sgn.font = '900 50px Orbitron, sans-serif'; sgn.fillStyle = '#fde047';
+      sgn.font = '900 48px Orbitron, sans-serif'; sgn.fillStyle = '#fef3c7';
       sgn.fillText('HRIT BCA FIGHTING ARENA', 512, 90);
-      sgn.font = '700 23px Rajdhani, sans-serif'; sgn.fillStyle = '#38bdf8';
-      sgn.fillText('SCHOOL OF COMPUTER APPLICATIONS  •  SECTION B  •  3D TOURNAMENT', 512, 140);
+      sgn.font = '700 23px Rajdhani, sans-serif'; sgn.fillStyle = '#fdba74';
+      sgn.fillText('SCHOOL OF COMPUTER APPLICATIONS  •  SECTION B  •  CAMPUS TOURNAMENT', 512, 140);
       const signTex = new THREE.CanvasTexture(signC);
       const signMesh = new THREE.Mesh(
         new THREE.PlaneGeometry(7.8, 1.45),
         new THREE.MeshBasicMaterial({ map: signTex })
       );
-      signMesh.position.set(0, 2.22, -7.8);
+      signMesh.position.set(0, 2.22, -8.2);
       arena.add(signMesh);
 
-      // Campus Trees flanking building
-      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x1c140e, roughness: 0.9 });
-      const leafMat = new THREE.MeshStandardMaterial({ color: 0x0c2418, roughness: 0.85 });
-      [-11.8, -10.2, 10.2, 11.8].forEach((tx, idx) => {
+      // Lush Natural Campus Trees flanking arena
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3525, roughness: 0.92 });
+      const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x2d5a27, roughness: 0.84 });
+      const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x3b7233, roughness: 0.82 });
+      [-12.2, -10.3, 10.3, 12.2, -13.6, 13.6].forEach((tx, idx) => {
         const tree = new THREE.Group();
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 2.2, 8), trunkMat);
-        trunk.position.y = 1.1;
-        const crown1 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15, 1), leafMat);
-        crown1.position.y = 2.6;
-        const crown2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.85, 1), leafMat);
-        crown2.position.set(idx < 2 ? 0.5 : -0.5, 3.2, 0.2);
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 2.4, 8), trunkMat);
+        trunk.position.y = 1.2;
+        trunk.castShadow = true;
+        const crown1 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.25, 1), leafMat1);
+        crown1.position.y = 2.8;
+        crown1.castShadow = true;
+        const crown2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 1), leafMat2);
+        crown2.position.set(idx % 2 === 0 ? 0.55 : -0.55, 3.4, 0.25);
         tree.add(trunk, crown1, crown2);
-        tree.position.set(tx, -0.35, -9.2 - (idx % 2) * 1.4);
+        tree.position.set(tx, -0.35, -8.8 - (idx % 3) * 1.6);
         arena.add(tree);
       });
 
-      // 3D Floating Arena Embers
-      for (let i = 0; i < 64; i++) {
+      // Warm Golden Sunlight Dust Motes floating naturally in the air
+      for (let i = 0; i < 48; i++) {
         const sp = new THREE.Sprite(new THREE.SpriteMaterial({
           map: G3D.textures.sparkTex,
-          color: i % 3 === 0 ? 0x38bdf8 : 0xfde047,
-          transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending
+          color: 0xfef3c7,
+          transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending
         }));
-        const s = 0.08 + Math.random() * 0.1;
+        const s = 0.06 + Math.random() * 0.08;
         sp.scale.set(s, s, 1);
-        sp.position.set((Math.random() - 0.5) * 18, Math.random() * 6, (Math.random() - 0.5) * 8);
+        sp.position.set((Math.random() - 0.5) * 18, 0.3 + Math.random() * 5.5, (Math.random() - 0.5) * 8);
         arena.add(sp);
-        G3D.embers3D.push({ sprite: sp, vx: (Math.random() - 0.5) * 0.4, vy: 0.35 + Math.random() * 0.65 });
+        G3D.embers3D.push({ sprite: sp, vx: (Math.random() - 0.5) * 0.28, vy: 0.18 + Math.random() * 0.32 });
       }
     }
 
@@ -1112,14 +1305,22 @@
 
       const root = new THREE.Group();
 
-      // Contact Shadow + Aura Ring
+      // Natural Ground Contact Shadow + Power Aura Ring
+      const shadowDisc = new THREE.Mesh(
+        new THREE.CircleGeometry(0.46, 24),
+        new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.34, depthWrite: false })
+      );
+      shadowDisc.rotation.x = -Math.PI / 2;
+      shadowDisc.position.y = 0.012;
+      root.add(shadowDisc);
+
       const auraMat = new THREE.MeshBasicMaterial({ color: def.aura, transparent: true, opacity: def.isHarshat ? 0.42 : 0.0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
       const auraRing = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.68, 32), auraMat);
       auraRing.rotation.x = -Math.PI / 2;
       auraRing.position.y = 0.025;
       root.add(auraRing);
 
-      // Pelvis Group (at hip height)
+      // Pelvis Group
       const pelvis = new THREE.Group();
       pelvis.position.y = hipH;
       root.add(pelvis);
@@ -1130,7 +1331,6 @@
       pelvisMesh.castShadow = true;
       pelvis.add(pelvisMesh);
 
-      // Belt & Buckle
       const belt = new THREE.Mesh(new THREE.CylinderGeometry(hipW * 0.98, hipW * 0.98, 0.055 * s, 14), accentMat);
       belt.scale.set(0.86, 1, 1.18);
       belt.position.y = 0.075 * s;
@@ -1141,7 +1341,6 @@
       buckle.position.set(hipW * 0.85, 0.075 * s, 0);
       pelvis.add(buckle);
 
-      // Overcoat / Tunic / Gi Tails
       let coatBack = null, coatLeft = null, coatRight = null;
       if (def.outfit === 'overcoat' || def.outfit === 'tunic') {
         const coatLen = def.outfit === 'overcoat' ? 0.48 * s : 0.34 * s;
@@ -1184,7 +1383,6 @@
       chest.castShadow = true;
       spine.add(chest);
 
-      // Sculpted Pecs / Chest Armor / Lapels
       const pecGeo = new THREE.SphereGeometry(chestR * 0.46, 12, 10);
       [-1, 1].forEach(side => {
         const pec = new THREE.Mesh(pecGeo, def.outfit === 'tactical' ? clothHiMat : clothMat);
@@ -1194,7 +1392,6 @@
         spine.add(pec);
       });
 
-      // Jacket Lapel / V-Accent / Collar
       const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.035, torsoLen * 0.48, chestR * 0.55), accentMat);
       lapel.position.set(chestR * 0.74, torsoLen * 0.68, 0);
       lapel.rotation.z = 0.12;
@@ -1218,7 +1415,6 @@
         });
       }
 
-      // Neck & Head Group
       const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.056 * s * b, 0.068 * s * b, 0.11 * s, 10), skinDarkMat);
       neck.position.y = torsoLen + 0.03 * s;
       neck.castShadow = true;
@@ -1228,7 +1424,6 @@
       headGroup.position.y = torsoLen + 0.09 * s + headR * 0.72;
       spine.add(headGroup);
 
-      // Cranium + Jaw
       const skull = new THREE.Mesh(new THREE.SphereGeometry(headR, 16, 14), skinMat);
       skull.scale.set(1.02, 1.12, 0.92);
       skull.castShadow = true;
@@ -1239,7 +1434,6 @@
       jaw.rotation.z = 0.2;
       headGroup.add(jaw);
 
-      // Nose & Brow
       const nose = new THREE.Mesh(new THREE.ConeGeometry(headR * 0.16, headR * 0.36, 6), skinMat);
       nose.rotation.z = -Math.PI * 0.44;
       nose.position.set(headR * 1.0, -headR * 0.05, 0);
@@ -1249,7 +1443,6 @@
       brow.position.set(headR * 0.85, headR * 0.22, 0);
       headGroup.add(brow);
 
-      // Eyes
       [-1, 1].forEach(side => {
         const sclera = new THREE.Mesh(new THREE.SphereGeometry(headR * 0.14, 8, 8), new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
         sclera.scale.set(0.6, 0.7, 1.0);
@@ -1268,7 +1461,6 @@
         headGroup.add(scar);
       }
 
-      // 3D Hairstyles
       let ponytailPivot = null;
       const hs = def.hairStyle;
       if (hs === 'mishima') {
@@ -1328,7 +1520,6 @@
         backSheet.position.set(-headR * 0.14, -drop * 0.42 + headR * 0.18, 0);
         headGroup.add(cap, backSheet);
       } else {
-        // undercut / swept
         const cap = new THREE.Mesh(new THREE.SphereGeometry(headR * 1.07, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), hairMat);
         cap.position.y = headR * 0.12;
         const crest = new THREE.Mesh(new THREE.BoxGeometry(headR * 1.65, headR * 0.56, headR * 0.95), hairHiMat);
@@ -1338,7 +1529,6 @@
         headGroup.add(cap, crest);
       }
 
-      // Helper to build articulated Arm (muscular, seamless joints)
       function createArm(zSide) {
         const shGroup = new THREE.Group();
         shGroup.position.set(0.01, torsoLen * 0.87, zSide * (chestR * 1.18 + 0.03 * armMul));
@@ -1384,7 +1574,6 @@
         return { shGroup, elbowGroup, handGroup, marker };
       }
 
-      // Helper to build articulated Leg (athletic quads & calves)
       function createLeg(zSide) {
         const hipGroup = new THREE.Group();
         hipGroup.position.set(0, -0.02 * s, zSide * (hipW * 0.7));
@@ -1441,7 +1630,6 @@
       const fLeg = createLeg(+1);
       const bLeg = createLeg(-1);
 
-      // 3D Guard Shield Mesh
       const shieldGeo = new THREE.SphereGeometry(0.55 * s, 16, 12, -Math.PI * 0.32, Math.PI * 0.64, Math.PI * 0.18, Math.PI * 0.64);
       const shieldMat = new THREE.MeshBasicMaterial({
         color: 0x38bdf8, transparent: true, opacity: 0, wireframe: true, blending: THREE.AdditiveBlending
@@ -1482,14 +1670,12 @@
       rig.bLeg.kneeGroup.rotation.z = pose.bKnee;
       rig.bLeg.ankleGroup.rotation.z = pose.bAnkle;
 
-      // Dynamic cloth / hair sway
       const sway = Math.sin(t * 6.5) * 0.08 + Math.abs(fStateInfo.vx || 0) * 0.0007;
       if (rig.coatBack) rig.coatBack.rotation.z = -0.14 - sway;
       if (rig.coatLeft) rig.coatLeft.rotation.x = -0.12 - sway * 0.5;
       if (rig.coatRight) rig.coatRight.rotation.x = 0.12 + sway * 0.5;
       if (rig.ponytailPivot) rig.ponytailPivot.rotation.z = Math.sin(t * 7.2) * 0.14 - sway;
 
-      // Aura & Block shield
       const auraActive = rig.def.isHarshat || fStateInfo.meterFull || fStateInfo.ultimateActive;
       rig.auraMat.opacity = auraActive ? (0.4 + Math.sin(t * 8) * 0.15) : 0;
       rig.auraRing.rotation.z = t * 1.4;
@@ -1661,7 +1847,8 @@
       hitstop: 0, slowMo: 1.0, shakeMag: 0,
       ultFlash: 0, ultBanner: '',
       camX: 0, camZoom: 1.0,
-      fighters: [], popups: []
+      fighters: [], popups: [],
+      touchPadEnabled: true
     };
 
     function createFighterEntity(charId, slot, startX) {
@@ -1682,6 +1869,7 @@
     function startMatch() {
       state.screen = 'match'; state.paused = false; state.matchOver = false;
       state.round = 1; state.p1Wins = 0; state.p2Wins = 0;
+      resetTouchInputs();
       syncScreenBodyClasses(); audio.startBGM('fight'); startRound();
     }
 
@@ -1748,7 +1936,6 @@
       const defTopY = defCrouching ? defender.y - 96 : defender.y - 172;
       const defBotY = defender.y;
       const strikeY = attacker.y - m.rangeY;
-      // Check vertical overlap cleanly
       const vertHit = strikeY >= defTopY - 26 && strikeY <= defBotY + 34;
       if (distX <= hitHalfW + 38 && vertHit) {
         attacker.moveHitDone = true;
@@ -1826,7 +2013,6 @@
       const diffAggro = [0.38, 0.68, 0.92][state.aiDiff];
       const diffBlock = [0.30, 0.62, 0.86][state.aiDiff];
 
-      // 1. Reactive Defense (reads highs/mids AND low sweeps on higher difficulty)
       if (foe.state === 'attack' && dist < 190 && ai.y === 0 && ['idle', 'walk', 'block', 'crouch'].includes(ai.state)) {
         const foeLow = foe.currentMove === 'lowSweep';
         if (ai.aiGuardFrames === 0 && Math.random() < diffBlock * 0.36) {
@@ -1840,7 +2026,6 @@
         ai.state = 'idle'; ai.aiCrouchGuard = false;
       }
 
-      // 2. Combo Extensions
       if (ai.state === 'attack') {
         if (ai.currentMove === 'punch1' && ai.moveFrame === 7 && Math.random() < diffAggro) { tryStartMove(ai, 'punch2'); return; }
         if (ai.currentMove === 'punch2' && ai.moveFrame === 8 && Math.random() < diffAggro) {
@@ -1853,7 +2038,6 @@
 
       if (!['idle', 'walk'].includes(ai.state)) return;
 
-      // 3. Anti-Air / Whiff Punish
       if (foe.y < -70 && dist < 135 && ai.aiCooldown <= 4 && Math.random() < diffAggro * 0.35) {
         tryStartMove(ai, 'crouchUpper');
         ai.aiCooldown = 26 - state.aiDiff * 6;
@@ -1865,7 +2049,6 @@
         return;
       }
 
-      // 4. Spacing, Dash & Footsies
       const moveSpd = 265 + (ai.def.spd - 80) * 3.8;
       if (dist > 175) {
         if (dist > 340 && ai.dashFrames === 0 && Math.random() < 0.03 * diffAggro) {
@@ -1883,7 +2066,6 @@
         ai.state = 'idle'; ai.vx *= 0.74;
       }
 
-      // 5. Offensive Mixups
       if (ai.aiCooldown <= 0 && dist <= 165) {
         const r = Math.random();
         if (ai.meter >= 100 && r < 0.32 * diffAggro) tryStartMove(ai, 'ultimate');
@@ -1897,11 +2079,27 @@
       }
     }
 
-    // ---- KEYBOARD INPUT ----
+    // ---- KEYBOARD + TOUCH INPUT ----
     const keys = {};
+    const touchState = {
+      joyId: null,
+      left: false, right: false, up: false, down: false,
+      block: false, prevDir: 0
+    };
+
+    function resetTouchInputs() {
+      touchState.joyId = null;
+      touchState.left = touchState.right = touchState.up = touchState.down = false;
+      touchState.block = false;
+      touchState.prevDir = 0;
+      const knob = document.getElementById('touch-joy-knob');
+      if (knob) knob.style.transform = 'translate(0px, 0px)';
+      document.querySelectorAll('.t-btn.pressed').forEach(el => el.classList.remove('pressed'));
+    }
+
     function isKeyActive(code) { return Boolean(keys[code]); }
     function isDownHeld(slot) {
-      if (slot === 0) return isKeyActive('KeyS') || (state.mode === 'ai' && isKeyActive('ArrowDown'));
+      if (slot === 0) return isKeyActive('KeyS') || touchState.down || (state.mode === 'ai' && isKeyActive('ArrowDown'));
       return isKeyActive('ArrowDown');
     }
     function isDownHeldOrAICrouch(f) {
@@ -1912,11 +2110,11 @@
     function handlePlayerInput(f) {
       const p1 = f.slot === 0;
       const allowArrowsForP1 = p1 && state.mode === 'ai';
-      const left = p1 ? (isKeyActive('KeyA') || (allowArrowsForP1 && isKeyActive('ArrowLeft'))) : isKeyActive('ArrowLeft');
-      const right = p1 ? (isKeyActive('KeyD') || (allowArrowsForP1 && isKeyActive('ArrowRight'))) : isKeyActive('ArrowRight');
-      const up = p1 ? (isKeyActive('KeyW') || (allowArrowsForP1 && isKeyActive('ArrowUp'))) : isKeyActive('ArrowUp');
+      const left = p1 ? (isKeyActive('KeyA') || touchState.left || (allowArrowsForP1 && isKeyActive('ArrowLeft'))) : isKeyActive('ArrowLeft');
+      const right = p1 ? (isKeyActive('KeyD') || touchState.right || (allowArrowsForP1 && isKeyActive('ArrowRight'))) : isKeyActive('ArrowRight');
+      const up = p1 ? (isKeyActive('KeyW') || touchState.up || (allowArrowsForP1 && isKeyActive('ArrowUp'))) : isKeyActive('ArrowUp');
       const down = isDownHeld(f.slot);
-      const block = p1 ? isKeyActive('KeyU') : (isKeyActive('Numpad4') || isKeyActive('Digit4'));
+      const block = p1 ? (isKeyActive('KeyU') || touchState.block) : (isKeyActive('Numpad4') || isKeyActive('Digit4'));
 
       if (['hit', 'knockdown', 'wakeup', 'ko', 'victory'].includes(f.state)) return;
       if (f.state === 'attack') return;
@@ -1943,7 +2141,7 @@
       const p1 = slot === 0;
       const allowArrows = p1 && state.mode === 'ai';
       const fwdHeld = p1
-        ? (f.facing === 1 ? (isKeyActive('KeyD') || (allowArrows && isKeyActive('ArrowRight'))) : (isKeyActive('KeyA') || (allowArrows && isKeyActive('ArrowLeft'))))
+        ? (f.facing === 1 ? (isKeyActive('KeyD') || touchState.right || (allowArrows && isKeyActive('ArrowRight'))) : (isKeyActive('KeyA') || touchState.left || (allowArrows && isKeyActive('ArrowLeft'))))
         : (f.facing === 1 ? isKeyActive('ArrowRight') : isKeyActive('ArrowLeft'));
       const downHeld = isDownHeld(slot);
       const isPunch = p1 ? code === 'KeyJ' : code === 'Numpad1';
@@ -1976,6 +2174,131 @@
       } else { f.lastTapDir = dir; f.lastTapTime = now; }
     }
 
+    // ---- SETUP MULTI-TOUCH JOYSTICK & ACTION BUTTONS ----
+    function setupTouchControls() {
+      const joyZone = document.getElementById('touch-joy-zone');
+      const joyBase = document.getElementById('touch-joy-base');
+      const joyKnob = document.getElementById('touch-joy-knob');
+
+      function updateJoystickFromClient(cx, cy) {
+        const rect = joyBase.getBoundingClientRect();
+        const centerX = rect.left + rect.width * 0.5;
+        const centerY = rect.top + rect.height * 0.5;
+        const maxR = rect.width * 0.36;
+        let dx = cx - centerX;
+        let dy = cy - centerY;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR) {
+          dx = (dx / dist) * maxR;
+          dy = (dy / dist) * maxR;
+        }
+        joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+
+        const normX = dx / maxR;
+        const normY = dy / maxR;
+        const newLeft = normX < -0.34;
+        const newRight = normX > 0.34;
+        const newDir = (newRight ? 1 : 0) - (newLeft ? 1 : 0);
+
+        if (newDir !== 0 && newDir !== touchState.prevDir) {
+          checkDoubleTap(0, newDir);
+        }
+        touchState.prevDir = newDir;
+        touchState.left = newLeft;
+        touchState.right = newRight;
+        touchState.up = normY < -0.45;
+        touchState.down = normY > 0.42;
+      }
+
+      joyZone.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        audio.init();
+        if (touchState.joyId !== null) return;
+        touchState.joyId = e.pointerId;
+        joyZone.setPointerCapture(e.pointerId);
+        updateJoystickFromClient(e.clientX, e.clientY);
+      });
+
+      joyZone.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== touchState.joyId) return;
+        e.preventDefault();
+        updateJoystickFromClient(e.clientX, e.clientY);
+      });
+
+      const endJoy = (e) => {
+        if (e.pointerId !== touchState.joyId) return;
+        touchState.joyId = null;
+        touchState.left = touchState.right = touchState.up = touchState.down = false;
+        touchState.prevDir = 0;
+        joyKnob.style.transform = 'translate(0px, 0px)';
+      };
+      joyZone.addEventListener('pointerup', endJoy);
+      joyZone.addEventListener('pointercancel', endJoy);
+
+      // Action buttons (multi-touch independent from joystick)
+      const bindActionBtn = (id, keyCode) => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        btn.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          audio.init();
+          btn.classList.add('pressed');
+          triggerPlayerAttackKey(0, keyCode);
+        });
+        const rel = () => btn.classList.remove('pressed');
+        btn.addEventListener('pointerup', rel);
+        btn.addEventListener('pointercancel', rel);
+        btn.addEventListener('pointerleave', rel);
+      };
+
+      bindActionBtn('tbtn-punch', 'KeyJ');
+      bindActionBtn('tbtn-kick', 'KeyK');
+      bindActionBtn('tbtn-special', 'KeyL');
+      bindActionBtn('tbtn-ult', 'KeyI');
+
+      // Hold-to-Block button
+      const blkBtn = document.getElementById('tbtn-block');
+      if (blkBtn) {
+        blkBtn.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          audio.init();
+          touchState.block = true;
+          blkBtn.classList.add('pressed');
+        });
+        const endBlk = () => {
+          touchState.block = false;
+          blkBtn.classList.remove('pressed');
+        };
+        blkBtn.addEventListener('pointerup', endBlk);
+        blkBtn.addEventListener('pointercancel', endBlk);
+        blkBtn.addEventListener('pointerleave', endBlk);
+      }
+
+      // Toggle Pad Visibility button
+      const padToggleBtn = document.getElementById('btn-touch-toggle');
+      if (padToggleBtn) {
+        padToggleBtn.addEventListener('click', () => {
+          audio.init();
+          state.touchPadEnabled = !state.touchPadEnabled;
+          padToggleBtn.classList.toggle('active', state.touchPadEnabled);
+          resetTouchInputs();
+          syncTouchControlsVisibility();
+          audio.sfxMove();
+        });
+      }
+    }
+
+    function syncTouchControlsVisibility() {
+      const mobEl = document.getElementById('mobile-controls');
+      const ultBtn = document.getElementById('tbtn-ult');
+      if (!mobEl) return;
+      const show = state.screen === 'match' && state.touchPadEnabled && !state.paused && !state.matchOver && !state.pwOpen && !state.controlsOpen;
+      mobEl.classList.toggle('active', show);
+      if (ultBtn && state.fighters[0]) {
+        ultBtn.classList.toggle('ready', state.fighters[0].meter >= 100);
+      }
+    }
+
     // ---- MODALS & UI ----
     const pwOverlay = document.getElementById('pw-overlay');
     const pwBox = document.getElementById('pw-box');
@@ -1983,10 +2306,10 @@
     const pwError = document.getElementById('pw-error');
     const controlsOverlay = document.getElementById('controls-overlay');
 
-    function openControlsModal() { state.controlsOpen = true; controlsOverlay.classList.add('open'); }
-    function closeControlsModal() { state.controlsOpen = false; controlsOverlay.classList.remove('open'); }
-    function openPasswordModal() { state.pwOpen = true; pwInput.value = ''; pwError.textContent = ''; pwOverlay.classList.add('open'); setTimeout(() => pwInput.focus(), 30); }
-    function closePasswordModal() { state.pwOpen = false; pwOverlay.classList.remove('open'); pwInput.blur(); }
+    function openControlsModal() { state.controlsOpen = true; controlsOverlay.classList.add('open'); syncTouchControlsVisibility(); }
+    function closeControlsModal() { state.controlsOpen = false; controlsOverlay.classList.remove('open'); syncTouchControlsVisibility(); }
+    function openPasswordModal() { state.pwOpen = true; pwInput.value = ''; pwError.textContent = ''; pwOverlay.classList.add('open'); syncTouchControlsVisibility(); setTimeout(() => pwInput.focus(), 30); }
+    function closePasswordModal() { state.pwOpen = false; pwOverlay.classList.remove('open'); pwInput.blur(); syncTouchControlsVisibility(); }
     function verifyPassword() {
       if (pwInput.value.trim() === '7055235063') {
         state.harshatUnlocked = true; audio.sfxFanfare(); closePasswordModal();
@@ -2019,6 +2342,7 @@
         G3D.selectGroup.visible = state.screen === 'select';
         G3D.matchGroup.visible = state.screen === 'match';
       }
+      syncTouchControlsVisibility();
       resizeCanvases();
     }
 
@@ -2029,7 +2353,11 @@
       setTimeout(resizeCanvases, 120);
     }
 
-    document.getElementById('btn-pause').addEventListener('click', () => { if (state.screen !== 'match' || state.matchOver) return; audio.init(); state.paused = !state.paused; state.pauseCursor = 0; audio.sfxMove(); });
+    document.getElementById('btn-pause').addEventListener('click', () => {
+      if (state.screen !== 'match' || state.matchOver) return;
+      audio.init(); state.paused = !state.paused; state.pauseCursor = 0;
+      resetTouchInputs(); syncTouchControlsVisibility(); audio.sfxMove();
+    });
     document.getElementById('btn-mute').addEventListener('click', () => { audio.init(); audio.toggleBGM(); });
     document.getElementById('btn-fs').addEventListener('click', () => { audio.init(); audio.sfxMove(); requestFullscreenMode(); });
 
@@ -2090,7 +2418,7 @@
           else if (e.code === 'Enter' || e.code === 'Space') executePostMatchOption(state.postCursor);
           return;
         }
-        if (e.code === 'Escape') { state.paused = !state.paused; state.pauseCursor = 0; audio.sfxMove(); return; }
+        if (e.code === 'Escape') { state.paused = !state.paused; state.pauseCursor = 0; resetTouchInputs(); syncTouchControlsVisibility(); audio.sfxMove(); return; }
         if (state.paused) {
           if (e.code === 'ArrowUp' || e.code === 'KeyW') { state.pauseCursor = (state.pauseCursor + 3) % 4; audio.sfxMove(); }
           else if (e.code === 'ArrowDown' || e.code === 'KeyS') { state.pauseCursor = (state.pauseCursor + 1) % 4; audio.sfxMove(); }
@@ -2109,7 +2437,7 @@
 
     function executePauseOption(idx) {
       audio.sfxConfirm();
-      if (idx === 0) state.paused = false;
+      if (idx === 0) { state.paused = false; syncTouchControlsVisibility(); }
       else if (idx === 1) startMatch();
       else if (idx === 2) { state.screen = 'select'; state.selectStep = 0; updateSelect3DShowcase(); audio.startBGM('menu'); syncScreenBodyClasses(); }
       else { state.screen = 'menu'; audio.startBGM('menu'); syncScreenBodyClasses(); }
@@ -2122,7 +2450,7 @@
       else { state.screen = 'menu'; audio.startBGM('menu'); syncScreenBodyClasses(); }
     }
 
-    // ---- HUD CLICK SUPPORT ----
+    // ---- HUD CLICK / TAP SUPPORT ----
     function handleCanvasClick(clientX, clientY) {
       if (state.pwOpen || state.controlsOpen) return;
       audio.init();
@@ -2179,6 +2507,8 @@
 
       const simDt = dt * state.slowMo;
       const [p1, p2] = state.fighters;
+      syncTouchControlsVisibility();
+
       if (state.phase === 'intro') {
         state.phaseTimer -= dt;
         if (state.phaseTimer <= 0.65 && state.bannerText !== 'FIGHT!') { state.bannerText = 'FIGHT!'; state.bannerSub = ''; audio.sfxConfirm(); }
@@ -2194,6 +2524,7 @@
         if (state.phaseTimer <= 0) {
           if (state.p1Wins >= 2 || state.p2Wins >= 2) {
             state.matchOver = true; state.postCursor = 0; state.phase = 'match_end';
+            resetTouchInputs(); syncTouchControlsVisibility();
             const winName = state.p1Wins >= 2 ? `PLAYER 1 (${p1.def.name}) WINS!` : `${state.mode === 'ai' ? 'CPU' : 'PLAYER 2'} (${p2.def.name}) WINS!`;
             state.bannerText = winName; state.bannerSub = 'HRIT BCA SECTION B CHAMPION';
             audio.sfxFanfare();
@@ -2252,7 +2583,6 @@
         f.x = Math.max(STAGE_LEFT, Math.min(STAGE_RIGHT, f.x));
       }
 
-      // Pushbox collision
       const minSep = 82;
       const dx = p2.x - p1.x;
       if (Math.abs(dx) < minSep && Math.abs(p1.y - p2.y) < 115) {
@@ -2309,24 +2639,19 @@
     function update3DWorld(t, dt) {
       if (!G3D.ok) return;
 
-      // Animate crowd, spotlight beams, camera flashes & floating embers
       const crowdExcited = state.screen === 'match' && (state.phase === 'ko' || state.ultFlash > 0 || (state.fighters[0]?.comboCount >= 2 || state.fighters[1]?.comboCount >= 2));
       for (const c of G3D.crowd) {
         const amp = crowdExcited ? 0.16 : 0.06;
         c.group.position.y = c.baseY + Math.abs(Math.sin(t * c.speed + c.phase)) * amp;
       }
-      for (const b of G3D.beams) {
-        b.mesh.rotation.z = b.baseRot + Math.sin(t * b.speed) * 0.16;
-      }
-      for (const fl of G3D.flashLights) {
-        fl.timer -= dt;
-        if (fl.timer <= 0) { fl.timer = 1.4 + Math.random() * 4.5; fl.mesh.material.opacity = 0.9; }
-        else fl.mesh.material.opacity = Math.max(0, fl.mesh.material.opacity - dt * 5);
+      for (const cl of G3D.clouds) {
+        cl.group.position.x += cl.speed * dt;
+        if (cl.group.position.x > 28) cl.group.position.x = -28;
       }
       for (const e of G3D.embers3D) {
         e.sprite.position.x += e.vx * dt;
         e.sprite.position.y += e.vy * dt;
-        if (e.sprite.position.y > 6.5) { e.sprite.position.y = 0.1; e.sprite.position.x = (Math.random() - 0.5) * 18; }
+        if (e.sprite.position.y > 6.5) { e.sprite.position.y = 0.2; e.sprite.position.x = (Math.random() - 0.5) * 18; }
       }
 
       if (state.screen === 'menu') {
@@ -2377,11 +2702,9 @@
             });
           });
 
-          // Track fighter spotlights
           if (G3D.p1Spot) G3D.p1Spot.target.position.set(p1.x * WORLD_SCALE, 0.8, 0);
           if (G3D.p2Spot) G3D.p2Spot.target.position.set(p2.x * WORLD_SCALE, 0.8, 0);
 
-          // Tekken 3 dynamic fighting camera
           const midX = state.camX * WORLD_SCALE;
           const sepMeters = Math.abs(p2.x - p1.x) * WORLD_SCALE;
           const koOrbit = state.phase === 'ko' ? Math.sin(t * 1.4) * 1.35 : 0;
@@ -2421,7 +2744,6 @@
     // ---- 2D HUD & OVERLAYS ----
     function drawMatchHUD(ctx) {
       const [p1, p2] = state.fighters; if (!p1 || !p2) return;
-      // Popups projected over 3D fighters
       for (const pop of state.popups) {
         const pt = project3DToHUD(pop.wx, pop.wy, pop.wz);
         ctx.save(); ctx.globalAlpha = Math.min(1, pop.life * 1.4);
@@ -2471,23 +2793,20 @@
       ctx.font = '900 38px Orbitron, sans-serif'; ctx.fillStyle = state.roundTimer <= 15 ? '#ef4444' : '#fde047'; ctx.fillText(String(state.roundTimer).padStart(2, '0'), VIRTUAL_W * 0.5, 73);
 
       const drawMeter = (x, w, f, alignRight) => {
-        const y = VIRTUAL_H - 44; ctx.fillStyle = 'rgba(7, 10, 18, 0.86)'; ctx.fillRect(x, y, w, 16);
+        const y = VIRTUAL_H - 36; ctx.fillStyle = 'rgba(7, 10, 18, 0.86)'; ctx.fillRect(x, y, w, 15);
         const pct = Math.min(1, f.meter / 100);
         const mg = ctx.createLinearGradient(x, y, x + w, y);
         if (pct >= 1) { mg.addColorStop(0, '#f59e0b'); mg.addColorStop(0.5, '#fef08a'); mg.addColorStop(1, '#facc15'); }
         else { mg.addColorStop(0, '#0284c7'); mg.addColorStop(1, '#38bdf8'); }
         ctx.fillStyle = mg;
-        if (alignRight) ctx.fillRect(x + w * (1 - pct), y + 2, w * pct, 12); else ctx.fillRect(x, y + 2, w * pct, 12);
-        ctx.strokeStyle = pct >= 1 ? '#facc15' : '#475569'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, 16);
-        ctx.font = '700 13px Orbitron, sans-serif'; ctx.fillStyle = pct >= 1 ? '#fde047' : '#cbd5e1';
+        if (alignRight) ctx.fillRect(x + w * (1 - pct), y + 2, w * pct, 11); else ctx.fillRect(x, y + 2, w * pct, 11);
+        ctx.strokeStyle = pct >= 1 ? '#facc15' : '#475569'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, 15);
+        ctx.font = '700 12px Orbitron, sans-serif'; ctx.fillStyle = pct >= 1 ? '#fde047' : '#cbd5e1';
         ctx.textAlign = alignRight ? 'right' : 'left';
-        const label = pct >= 1 ? `MAX • ULTIMATE READY! [${f.slot === 0 ? 'I' : 'NUM5'}]` : `SPECIAL ${Math.floor(f.meter)}%`;
-        ctx.fillText(label, alignRight ? x + w : x, y - 6);
+        const label = pct >= 1 ? `MAX • ULTIMATE READY! [${f.slot === 0 ? 'I / ULT' : 'NUM5'}]` : `SPECIAL ${Math.floor(f.meter)}%`;
+        ctx.fillText(label, alignRight ? x + w : x, y - 5);
       };
-      drawMeter(36, 310, p1, false); drawMeter(VIRTUAL_W - 36 - 310, 310, p2, true);
-
-      ctx.textAlign = 'center'; ctx.font = '600 13px Rajdhani, sans-serif'; ctx.fillStyle = 'rgba(226, 232, 240, 0.84)';
-      ctx.fillText('P1: A/D Move • W Jump • S Crouch • J Punch • K Kick • L Special • U Block • I Ult   |   ESC Pause', VIRTUAL_W * 0.5, VIRTUAL_H - 10);
+      drawMeter(36, 300, p1, false); drawMeter(VIRTUAL_W - 36 - 300, 300, p2, true);
 
       if (state.ultFlash > 0) {
         ctx.fillStyle = `rgba(0, 0, 0, ${state.ultFlash * 0.62})`; ctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
@@ -2529,12 +2848,12 @@
 
     function drawMainMenuHUD(ctx) {
       const vg = ctx.createRadialGradient(VIRTUAL_W * 0.5, VIRTUAL_H * 0.45, 160, VIRTUAL_W * 0.5, VIRTUAL_H * 0.5, 760);
-      vg.addColorStop(0, 'rgba(6, 10, 20, 0.14)'); vg.addColorStop(1, 'rgba(4, 6, 12, 0.78)');
+      vg.addColorStop(0, 'rgba(6, 10, 20, 0.12)'); vg.addColorStop(1, 'rgba(4, 6, 12, 0.72)');
       ctx.fillStyle = vg; ctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
 
       ctx.textAlign = 'center';
-      ctx.font = '700 15px Orbitron, sans-serif'; ctx.fillStyle = '#38bdf8';
-      ctx.fillText('TEKKEN 3-INSPIRED 3D ARENA • THREE.JS EDITION • 14 FIGHTERS', VIRTUAL_W * 0.5, 108);
+      ctx.font = '700 15px Orbitron, sans-serif'; ctx.fillStyle = '#fde68a';
+      ctx.fillText('TEKKEN 3-INSPIRED 3D ARENA • MOBILE & KEYBOARD EDITION • 14 FIGHTERS', VIRTUAL_W * 0.5, 108);
       ctx.font = '900 58px Orbitron, sans-serif';
       const tg = ctx.createLinearGradient(0, 125, 0, 195);
       tg.addColorStop(0, '#ffffff'); tg.addColorStop(0.55, '#fde047'); tg.addColorStop(1, '#f97316');
@@ -2555,18 +2874,18 @@
         ctx.font = '700 19px Orbitron, sans-serif'; ctx.fillStyle = active ? '#fef08a' : '#cbd5e1';
         ctx.fillText(active ? `▶  ${txt}` : txt, VIRTUAL_W * 0.5, y + 30);
       });
-      ctx.font = '700 15px Rajdhani, sans-serif'; ctx.fillStyle = '#cbd5e1';
-      ctx.fillText('KEYBOARD: [W/S or ↑/↓] Navigate   •   [ENTER / SPACE] Confirm   •   [M] Toggle BGM', VIRTUAL_W * 0.5, VIRTUAL_H - 26);
+      ctx.font = '700 15px Rajdhani, sans-serif'; ctx.fillStyle = '#e2e8f0';
+      ctx.fillText('TAP ANY OPTION OR USE KEYBOARD [W/S / ↑/↓] + [ENTER]', VIRTUAL_W * 0.5, VIRTUAL_H - 26);
     }
 
     function drawCharSelectHUD(ctx) {
-      ctx.fillStyle = 'rgba(6, 9, 18, 0.42)'; ctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+      ctx.fillStyle = 'rgba(6, 9, 18, 0.36)'; ctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
       ctx.textAlign = 'center';
       ctx.font = '900 30px Orbitron, sans-serif';
       ctx.fillStyle = state.selectStep === 0 ? '#38bdf8' : '#fb7185';
       ctx.fillText(state.selectStep === 0 ? 'STEP 1: SELECT YOUR FIGHTER (PLAYER 1)' : `STEP 2: SELECT YOUR OPPONENT (${state.mode === 'ai' ? 'CPU' : 'PLAYER 2'})`, VIRTUAL_W * 0.5, 44);
-      ctx.font = '600 14px Rajdhani, sans-serif'; ctx.fillStyle = '#cbd5e1';
-      ctx.fillText('[ARROWS / WASD] Select Fighter   •   [ENTER / SPACE] Lock In   •   [ESC] Back', VIRTUAL_W * 0.5, 66);
+      ctx.font = '600 14px Rajdhani, sans-serif'; ctx.fillStyle = '#e2e8f0';
+      ctx.fillText('TAP FIGHTER TO PREVIEW • TAP AGAIN TO LOCK IN  |  [ESC] BACK', VIRTUAL_W * 0.5, 66);
 
       const p1Def = FIGHTERS[state.selectStep === 0 ? state.p1Cursor : state.p1Id];
       const p2Def = FIGHTERS[state.p2Cursor];
@@ -2711,6 +3030,7 @@
       hudCtx = hudCanvas.getContext('2d');
       buildPortraits();
       init3DScene();
+      setupTouchControls();
       syncScreenBodyClasses();
       updateMuteButtonUI();
       resizeCanvases();
