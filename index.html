@@ -1,120 +1,3 @@
-Conversation Log
-give thhe code to me for copying 
-
-File bahut bada hai bhai — seedha download link deta hoon! 👇
-
-📥 File Already Saved Hai!
-
-Yeh file seedha browser mein open ho sakti hai:
-
-👉 index.html
-
-Copy karne ke liye sabse aasaan tarika:
-
-Option 1 — File Explorer se:
-
-C:\Users\harshat\.gemini\antigravity\scratch\hrit-game\ folder open karo
-index.html file pe Right Click → Open With → Notepad / VS Code
-Ctrl+A → Ctrl+C → Paste wherever you want ✅
-
-Option 2 — PowerShell se clipboard mein copy:
-
-powershell
-Get-Content "C:\Users\harshat\.gemini\antigravity\scratch\hrit-game\index.html" -Raw | Set-Clipboard
-
-Ye command run karo aur poora code clipboard mein aa jayega — phir seedha paste karo! 🎮
-
-kaha he code tu yhaa chat me dede code 
-
-Bhai, file 2000+ lines ki hai — chat mein parts mein deta hoon. Pehle file read karta hoon:
-
-✅ COPIED! — Tera poora game code clipboard mein aa gaya hai!
-
-Ab seedha jaake Ctrl+V kar — notepad, VS Code, ya jahan bhi paste karna ho.
-
-Agar phir bhi chat mein dekhna hai toh bata, main chunks mein paste karta hoon. But clipboard wala fast hai bhai! 🎮
-
-📁 File location: C:\Users\harshat\.gemini\antigravity\scratch\hrit-game\index.html
-
-na to charcter add hue he na kuch 
-
-Ruk bhai, pehle file check karta hoon ki actually kya hai andar:
-
-File 130KB, 1925 lines — sab sahi hai bhai.
-
-Problem ye hai: Tu jo file open kar raha hai wo galat jagah se open ho rahi hai. Ye wali sahi file open kar:
-
-👉 index.html — is link pe click kar
-
-Ya seedha browser mein ye path paste kar:
-
-C:\Users\harshat\.gemini\antigravity\scratch\hrit-game\index.html
-
-Aur agar purani file alag jagah save ki thi toh wo purani wali khul rahi hogi. Naya game scratch\hrit-game\index.html mein hai — wahi khol! 🎮
-
-I have an existing HTML, CSS, and JavaScript fighting game project. I want you to convert its current 2D gameplay and graphics into a proper 3D fighting game using Three.js.
-
-IMPORTANT: Do not rebuild the project from scratch. First inspect and understand my existing code, game structure, characters, controls, UI, and mechanics.
-
-1. 3D Conversion
-
-- Replace the 2D rendering system with Three.js.
-- Create a proper 3D fighting arena.
-- Use detailed 3D character models instead of flat cartoon sprites.
-- Add realistic lighting, shadows, materials, textures and animations.
-- Use a Tekken 3-inspired 3D fighting camera and arena presentation.
-
-2. Gameplay
-
-- Maintain the existing fighting game mechanics.
-- Player vs CPU mode.
-- Character selection for both player and opponent.
-- Punch, kick, block, jump and combo attacks.
-- Health bars, timer and round system.
-- Proper hit detection and collision.
-- CPU opponent should intelligently attack, defend and move.
-
-3. Controls
-
-- Keyboard-only gamep
-
-Waiting for the browser verification test of the 3D game to complete.
-
-Waiting for the updated 3D visual check in the browser.
-
-Waiting for final UI alignment verification in the browser.
-
-Waiting for final browser verification after layout polish.
-
-Your fighting game in index.html has been converted from 2D canvas rendering to a Tekken 3-inspired 3D fighting game powered by Three.js (three@0.147.0), while preserving your existing 14-fighter roster, Harshat unlock modal (7055235063), Web Audio synth/BGM, frame-based combat mechanics, and UI structure.
-
-What Was Upgraded
-
-Three.js 3D Engine & Tekken 3-Inspired Arena (init3DScene, build3DArena)
-
-Replaced the 2D stage renderer with a WebGL three-canvas behind a transparent hud-canvas overlay.
-Added a night-time HRIT BCA Fighting Arena 3D stage with procedural floor/bump/fabric textures (createProceduralTextures), central inlaid HRIT BCA emblem ring, neon perimeter trims, corner floodlight pillars, sweeping volumetric light cones, animated 3D spectators, camera flashes, floating 3D embers, and the glowing HRIT BCA FIGHTING ARENA campus backdrop.
-Enabled PCFSoftShadowMap real-time shadows, hemisphere/directional stadium lighting, cyan & gold rim lights, and fighter-tracking spotlights (G3D.p1Spot, G3D.p2Spot).
-Implemented dynamic Tekken-style 3D camera tracking (update3DWorld) across the Main Menu showcase, Character Select 3D turntable previews, and live combat (midpoint tracking, distance-based zoom, Ultimate zoom-in, KO orbit, and impact shake).
-
-Detailed Articulated 3D Fighter Models & Animations (build3DFighterRig, POSES_3D)
-
-Built hierarchical 3D skeletal rigs for all 14 fighters (Harshat, Dhruv, Glory, Priya, Riddhi, Annanya, Kumkum, Sumit, Alka, Natik, Priyanshu, Mukul, Mohit, Priy. II) preserving their unique builds, colors, scars, coats/tunics/tactical armor, glowing eyes, and 3D hairstyles (mishima, ponytail, braid, bun, long, layered, bob, buzz, undercut, swept).
-Added full 3D joint animations (applyPoseToRig, computeFighterPose3D) with torso twist/pitch, stances, walking, jumping, crouching, blocking with a 3D guard shield, combo attacks, hitstun, knockdowns, wakeups, and victory poses, plus 3D hit sparks, shockwave rings, and limb trails.
-
-Gameplay, Hit Detection, Smart CPU AI & Keyboard Controls
-
-Preserved Best-of-3 rounds, 99-second timer, trailing red health bars, special/ultimate meters, hitstop, KO slow-motion, counter-hit bonuses, combo scaling, and low-vs-high/mid guard rules (checkHit).
-Upgraded updateAI so CPU opponents block highs/mids and low sweeps, anti-air jump-ins, punish whiffs, dash to close gaps, and chain combo strings (punch1 → punch2 → kick1/heavyKick/special/ultimate).
-Removed the mobile touch overlay so gameplay is clean keyboard-only (plus mouse clicks on menu/select buttons):
-Menus & Select: W/A/S/D or Arrow Keys to navigate, Enter / Space to confirm, Esc to go back/pause, M to toggle audio.
-Player 1 Combat (vs CPU): A/D (or ◀/▶ in 1P mode) Move & Double-Tap Dash • W/S (or ▲/▼ in 1P) Jump / Crouch • J Punch (Fwd+J Heavy, S+J Rising Uppercut) • K Kick (Fwd+K Roundhouse, S+K Low Sweep) • L Special • U Block (S+U Crouch Block) • I (or J+L) Ultimate.
-Player 2 (2P Local): ◀/▶/▲/▼ + Numpad 1–5.
-Verification
-Syntax Check: node --check passed (JS_SYNTAX_OK) after the final edit.
-Browser Check: Verified live in a headless browser via local HTTP server across Main Menu, Character Select, and active CPU combat (DHRUV vs HARSHAT [CPU], PRIYA vs HARSHAT [CPU]) with 0 console/page errors, all resources returning HTTP 200, responsive keyboard controls, and clean HUD/timer/signboard alignment.
-
-(Tip: Open C:\Users\harshat.gemini\antigravity\scratch\hrit-game as your active workspace, or open index.html in Chrome/Edge with an internet connection so Three.js loads from jsDelivr.)
 
 <!DOCTYPE html>
 <html lang="en">
@@ -164,4 +47,11 @@ Browser Check: Verified live in a headless browser via local HTTP server across 
     }
     .util-btn {
       min-width: 38px; height: 34px; padding: 0 11px;
-      
+      border-radius: 9px;
+      border: 1.5px solid rgba(148, 163, 184, 0.42);
+      background: rgba(7, 11, 22, 0.8);
+      backdrop-filter: blur(6px);
+      color: #e2e8f0;
+      font-family: 'Orbitron', sans-serif; font-size: 0.72rem; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      cursor: pointer;
